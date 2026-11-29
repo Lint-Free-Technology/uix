@@ -25,6 +25,7 @@ import {
 import { compare_deep, merge_deep } from "./helpers/dict_functions";
 import { applyFrontendThemeOnElement } from "./helpers/frontend_themes";
 import { getCustomPanelName, getFramePanelName, isFramePanel } from "./helpers/hass";
+import { disconnectThemeContext, reconnectThemeContext } from "./context/uix-context";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -117,6 +118,7 @@ export class Uix extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    reconnectThemeContext(this);
     document.addEventListener("uix-update", this._uixUpdateListener);
     if (this._processStylesOnConnect || this._pendingThemeUpdate) {
       this._processStylesOnConnect = false;
@@ -150,6 +152,7 @@ export class Uix extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    disconnectThemeContext(this);
     this._themeUpdateGeneration += 1;
     this._disconnect();
 
