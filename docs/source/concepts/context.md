@@ -7,6 +7,9 @@ UIX contexts apply structured behaviour to a UIX host and everything below it. T
 
 ## Defining a context
 
+!!! info
+    Full context host/element paths available in 9.2.0-beta.4.
+
 Theme context bindings use `uix-<thing>-context-yaml` on any UIX target. The value is a YAML list of bindings. The `anchor` uses the same [host/element path selection](dom.md#hostelement-path-selection) syntax as UIX styling. A host-only anchor matches the UIX host or an ancestor and applies to the UIX host. A path following the host filter selects descendant scope hosts, with a final `$` selecting the shadow root's host. The first matching binding for each scope host is used. A selected scope host must accept a `hass` property so UIX can deliver the context.
 
 An element that already accepts a `uix:` configuration can define a context directly with `uix.context`. Direct configuration takes precedence over a matching theme binding on the same host.
@@ -34,6 +37,9 @@ my-uix-theme:
 The example changes Energy dashboard labels from the parent-device and device parts to the entity part only.
 
 ### More-info group example
+
+!!! info
+    This example uses full host/element context path and will only work in 9.2.0-beta.4 or greater.
 
 To remove device names from group members in a more-info dialog, filter the dialog by its registry entry and select the info content.
 
