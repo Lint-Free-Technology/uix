@@ -1,3 +1,10 @@
+## [9.2.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.3...v9.2.0-beta.4) (2026-11-29)
+
+
+### ⭐ New Features
+
+* Support full context host/element anchor paths rather than just host ([#746](https://github.com/Lint-Free-Technology/uix/issues/746)) ([70645b9](https://github.com/Lint-Free-Technology/uix/commit/70645b9d066635f3023f9535df62582e017707ea))
+
 ## [9.2.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.2...v9.2.0-beta.3) (2026-11-27)
 
 
