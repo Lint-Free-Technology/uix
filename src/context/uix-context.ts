@@ -1,7 +1,7 @@
 import { ContextProvider, createContext } from "@lit/context";
 import type { Uix } from "../uix";
 import { get_theme_context } from "../helpers/themes";
-import { matchesHostElementPath } from "../helpers/selecttree";
+import { matchesHostElementPath, selectTree, splitPath } from "../helpers/selecttree";
 
 type EntityNameItem = {
   type: "floor" | "area" | "parent_device" | "device" | "entity" | "text";
@@ -50,6 +50,10 @@ const ENTITY_NAME_TYPES = new Set(["floor", "area", "parent_device", "device", "
 // Home Assistant creates this context with the same stable string key.
 const FORMATTERS_CONTEXT = createContext<Record<string, unknown>>("hassFormatters");
 const contextScopes = new WeakMap<HTMLElement, UixContextScope>();
+const themeContextVersions = new WeakMap<Uix, number>();
+const themeContextOwners = new WeakMap<HTMLElement, Map<Uix, SelectedThemeContext>>();
+const themeContextTargets = new WeakMap<Uix, Set<HTMLElement>>();
+const themeContextObservers = new WeakMap<Uix, { update: (bindings: any[]) => void; stop: () => void }>();
 const facadeInfo = new WeakMap<object, { base: any; scopes: UixContextScope[] }>();
 const facadeCache = new WeakMap<object, WeakMap<UixContextScope, any>>();
 
@@ -428,26 +432,42 @@ type SelectedThemeContext = {
   bindingIndex: number;
 };
 
-function selectThemeContext(host: HTMLElement, value: unknown): SelectedThemeContext | undefined {
+async function selectThemeContexts(host: HTMLElement, uix: Uix, value: unknown): Promise<Map<HTMLElement, SelectedThemeContext>> {
+  const selected = new Map<HTMLElement, SelectedThemeContext>();
   if (!Array.isArray(value)) {
     contextError("Theme context YAML must contain a list of anchor bindings.", value);
-    return undefined;
+    return selected;
   }
   for (const [bindingIndex, binding] of value.entries()) {
     if (!isRecord(binding)) {
       contextError("Each theme context binding must be a mapping.", binding);
       continue;
     }
-    if (!matchesContextAnchor(host, binding.anchor)) continue;
+    const anchor = binding.anchor;
+    if (anchor !== undefined && (typeof anchor !== "string" || !anchor.startsWith("&"))) {
+      contextError("A context anchor must start with an & host/element selector.", anchor);
+      continue;
+    }
+    const steps = typeof anchor === "string" ? splitPath(anchor).filter((step) => step.trim()) : [];
+    let targets: HTMLElement[];
+    if (steps.length <= 1) {
+      targets = matchesContextAnchor(host, anchor) ? [host] : [];
+    } else {
+      const root = uix.parentNode;
+      if (!(root instanceof Element || root instanceof ShadowRoot)) continue;
+      const result = await selectTree(root, anchor, true);
+      targets = Array.from(result ?? [], (item: Element | ShadowRoot) =>
+        item instanceof ShadowRoot ? item.host : item
+      ).filter((item): item is HTMLElement => item instanceof HTMLElement);
+    }
+    if (!targets.length) continue;
     const context = compileContext(binding);
-    if (!context) return undefined;
-    return {
-      context,
-      anchor: typeof binding.anchor === "string" ? binding.anchor : undefined,
-      bindingIndex,
-    };
+    if (!context) continue;
+    for (const target of targets) {
+      if (!selected.has(target)) selected.set(target, { context, anchor, bindingIndex });
+    }
   }
-  return undefined;
+  return selected;
 }
 
 function describeContext(context: CompiledContext | undefined): Record<string, unknown> | undefined {
@@ -572,12 +592,7 @@ export function applyDirectContext(host: HTMLElement, value: unknown, ownerType:
   traceContextScope(host, scope, "direct");
 }
 
-/**
- * Resolve theme context bindings after the UIX node has an element context.
- * The anchor match itself is synchronous and runs once per binding refresh.
- */
-export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<void> {
-  const selected = selectThemeContext(host, await get_theme_context(uix));
+function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | undefined): void {
   const existing = contextScopes.get(host);
   if (!selected) {
     if (existing) {
@@ -601,4 +616,110 @@ export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<vo
   installHassFacade(host, scope);
   if (scope.facadeInstalled) updateFormattersContext(host, scope, (host as any).hass, true);
   traceContextScope(host, scope, "theme");
+}
+
+export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<void> {
+  const version = (themeContextVersions.get(uix) ?? 0) + 1;
+  themeContextVersions.set(uix, version);
+  const bindings = await get_theme_context(uix);
+  if (themeContextVersions.get(uix) !== version) return;
+  if (Array.isArray(bindings) && bindings.some((binding) => typeof binding?.anchor === "string" && splitPath(binding.anchor).filter((step) => step.trim()).length > 1)) {
+    watchThemeContextPaths(host, uix, bindings);
+  } else {
+    themeContextObservers.get(uix)?.stop();
+    themeContextObservers.delete(uix);
+  }
+  const selected = await selectThemeContexts(host, uix, bindings);
+  if (themeContextVersions.get(uix) !== version) return;
+  const previous = themeContextTargets.get(uix) ?? new Set<HTMLElement>();
+  for (const target of new Set([...previous, ...selected.keys()])) {
+    let owners = themeContextOwners.get(target);
+    if (!owners) {
+      owners = new Map();
+      themeContextOwners.set(target, owners);
+    }
+    const choice = selected.get(target);
+    const old = owners.get(uix);
+    if (JSON.stringify(old) === JSON.stringify(choice)) continue;
+    if (choice) owners.set(uix, choice);
+    else owners.delete(uix);
+    const choices = Array.from(owners.values());
+    updateThemeScope(target, choices[choices.length - 1]);
+  }
+  themeContextTargets.set(uix, new Set(selected.keys()));
+}
+
+function watchThemeContextPaths(host: HTMLElement, uix: Uix, bindings: any[]): void {
+  const existing = themeContextObservers.get(uix);
+  if (existing) {
+    existing.update(bindings);
+    return;
+  }
+  const observed = new WeakSet<Node>();
+  const watched = new WeakSet<Element>();
+  let scheduled = false;
+  let filters: string[] = [];
+  let filterState = "";
+  const readFilterState = () => {
+    const root = uix.parentNode;
+    const element = root instanceof ShadowRoot ? root.host : root;
+    return JSON.stringify(filters.map((filter) => element instanceof Element && matchesHostElementPath(element, filter)));
+  };
+  const schedule = () => {
+    if (scheduled || !uix.isConnected) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (uix.isConnected) void applyThemeContext(host, uix);
+    });
+  };
+  const observer = new MutationObserver((mutations) => {
+    if (mutations.some((mutation) => mutation.type === "attributes" ?
+      (mutation.target as Element).localName !== "uix-node" : [...mutation.addedNodes, ...mutation.removedNodes]
+      .some((node) => !(node instanceof Element) || node.localName !== "uix-node"))) schedule();
+  });
+  const controllers: Array<{ element: any; controller: object }> = [];
+  const watchElement = (element: Element) => {
+    if (watched.has(element) || typeof (element as any).addController !== "function") return;
+    watched.add(element);
+    const controller = { hostUpdated: () => {
+      const next = readFilterState();
+      if (next !== filterState) {
+        filterState = next;
+        schedule();
+      }
+    } };
+    controllers.push({ element, controller });
+    (element as any).addController(controller);
+  };
+  const observeRoot = (root: Element | ShadowRoot) => {
+    if (!observed.has(root)) {
+      observed.add(root);
+      observer.observe(root, { childList: true, attributes: true, subtree: true });
+    }
+    for (const element of root.querySelectorAll("*")) {
+      if (element.shadowRoot) observeRoot(element.shadowRoot);
+    }
+  };
+  const update = (currentBindings: any[]) => {
+    filters = currentBindings.flatMap((binding) => {
+      if (typeof binding?.anchor !== "string") return [];
+      const steps = splitPath(binding.anchor).filter((step) => step.trim());
+      return steps.length > 1 && steps[0].startsWith("&") ? [steps[0].slice(1)] : [];
+    });
+    filterState = readFilterState();
+    const root = uix.parentNode;
+    if (root instanceof Element || root instanceof ShadowRoot) observeRoot(root);
+    let ancestor: Element | null = host;
+    while (ancestor) {
+      watchElement(ancestor);
+      ancestor = composedParent(ancestor);
+    }
+  };
+  const stop = () => {
+    observer.disconnect();
+    for (const { element, controller } of controllers) element.removeController?.(controller);
+  };
+  themeContextObservers.set(uix, { update, stop });
+  update(bindings);
 }

@@ -209,7 +209,7 @@ export async function await_element(el, hard = false) {
  * Empty strings are never emitted: separators at the start, end, or adjacent
  * to one another do not produce empty tokens.
  */
-function splitPath(path: string): string[] {
+export function splitPath(path: string): string[] {
   const tokens: string[] = [];
   let current = "";
   let depth = 0;
