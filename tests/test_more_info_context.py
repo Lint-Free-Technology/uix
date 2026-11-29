@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from playwright.sync_api import Page
@@ -8,8 +9,9 @@ from playwright.sync_api import Page
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> None:
-    script = subprocess.check_output(
+@lru_cache(maxsize=1)
+def _context_script() -> str:
+    return subprocess.check_output(
         [
             "node",
             "-e",
@@ -21,7 +23,7 @@ def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> N
                 contents: `
                   import { LitElement, html } from 'lit';
                   import { ContextConsumer, ContextProvider, createContext } from '@lit/context';
-                  import { applyThemeContext, inspectUixContext } from './src/context/uix-context';
+                  import { applyThemeContext, disconnectThemeContext, reconnectThemeContext, inspectUixContext } from './src/context/uix-context';
                   class Dialog extends LitElement {
                     get entry() { return this._entry; }
                     set entry(value) { this._entry = value; this.requestUpdate(); }
@@ -42,9 +44,14 @@ def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> N
                       });
                     }
                   }
+                  class TestUix extends LitElement {
+                    connectedCallback() { super.connectedCallback(); reconnectThemeContext(this); }
+                    disconnectedCallback() { super.disconnectedCallback(); disconnectThemeContext(this); }
+                  }
                   customElements.define('ha-more-info-info', Info);
                   customElements.define('name-probe', Probe);
                   customElements.define('test-dialog', Dialog);
+                  customElements.define('test-uix', TestUix);
                   window.applyThemeContext = applyThemeContext;
                   window.inspectUixContext = inspectUixContext;
                   window.ContextProvider = ContextProvider;
@@ -69,8 +76,14 @@ def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> N
         cwd=REPO_ROOT,
         text=True,
     )
+
+def _load_context(page: Page) -> None:
     page.set_content("<!doctype html><html><body></body></html>")
-    page.add_script_tag(content=script)
+    page.add_script_tag(content=_context_script())
+
+
+def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> None:
+    _load_context(page)
     page.evaluate(
         """async () => {
           window.contextBindings = [{ anchor: "&{.parentNode.host._entry.platform='group'} ha-more-info-info $", entity_name: { rules: [
@@ -145,3 +158,67 @@ def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> N
           return host.hass.formatEntityName({});
         }"""
     ) == "entity"
+
+
+def test_context_path_observes_light_dom_hosts_shadow_root(page: Page) -> None:
+    _load_context(page)
+    page.evaluate(
+        """async () => {
+          window.contextBindings = [{anchor: '&test-dialog $ ha-more-info-info $',
+            entity_name: {rules: [{when: {request: 'default'}, use: ['entity']}]}}];
+          window.baseHass = {formatEntityName: (_state, parts) =>
+            parts ? parts.map(part => part.type).join(' ') : 'default'};
+          window.host = document.createElement('test-dialog');
+          document.body.append(window.host);
+          await window.host.updateComplete;
+          new window.ContextProvider(window.host, {context: window.formattersContext, initialValue: window.baseHass});
+          window.uix = document.createElement('test-uix');
+          window.host.append(window.uix);
+          await window.applyThemeContext(window.host, window.uix);
+          window.addInfo = () => {
+            const info = document.createElement('ha-more-info-info');
+            info.hass = window.baseHass;
+            window.host.shadowRoot.append(info);
+            window.info = info;
+          };
+          window.addInfo();
+        }"""
+    )
+    page.wait_for_function("window.info.hass.formatEntityName({}) === 'entity'")
+    page.evaluate("window.info.remove(); window.addInfo()")
+    page.wait_for_function("window.info.hass.formatEntityName({}) === 'entity'")
+
+
+def test_context_path_releases_ancestor_controllers_and_reconnects(page: Page) -> None:
+    _load_context(page)
+    page.evaluate(
+        """async () => {
+          window.contextBindings = [{anchor: '&div ha-more-info-info $',
+            entity_name: {rules: [{when: {request: 'default'}, use: ['entity']}]}}];
+          window.baseHass = {formatEntityName: (_state, parts) =>
+            parts ? parts.map(part => part.type).join(' ') : 'default'};
+          window.dialog = document.createElement('test-dialog');
+          document.body.append(window.dialog);
+          await window.dialog.updateComplete;
+          window.controllers = new Set();
+          const add = window.dialog.addController.bind(window.dialog);
+          const remove = window.dialog.removeController.bind(window.dialog);
+          window.dialog.addController = controller => { window.controllers.add(controller); add(controller); };
+          window.dialog.removeController = controller => { window.controllers.delete(controller); remove(controller); };
+          window.host = document.createElement('div');
+          window.dialog.shadowRoot.append(window.host);
+          window.uix = document.createElement('test-uix');
+          window.host.append(window.uix);
+          window.info = document.createElement('ha-more-info-info');
+          window.info.hass = window.baseHass;
+          window.host.append(window.info);
+          await window.applyThemeContext(window.host, window.uix);
+        }"""
+    )
+    assert page.evaluate("window.controllers.size") == 1
+    assert page.evaluate("window.info.hass.formatEntityName({})") == "entity"
+    page.evaluate("window.uix.remove()")
+    assert page.evaluate("window.controllers.size") == 0
+    assert page.evaluate("window.info.hass.formatEntityName({})") == "default"
+    page.evaluate("window.host.append(window.uix)")
+    page.wait_for_function("window.controllers.size === 1 && window.info.hass.formatEntityName({}) === 'entity'")

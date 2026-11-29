@@ -53,6 +53,7 @@ const contextScopes = new WeakMap<HTMLElement, UixContextScope>();
 const themeContextVersions = new WeakMap<Uix, number>();
 const themeContextOwners = new WeakMap<HTMLElement, Map<Uix, SelectedThemeContext>>();
 const themeContextTargets = new WeakMap<Uix, Set<HTMLElement>>();
+const themeContextHosts = new WeakMap<Uix, HTMLElement>();
 const themeContextObservers = new WeakMap<Uix, { update: (bindings: any[]) => void; stop: () => void }>();
 const facadeInfo = new WeakMap<object, { base: any; scopes: UixContextScope[] }>();
 const facadeCache = new WeakMap<object, WeakMap<UixContextScope, any>>();
@@ -619,10 +620,11 @@ function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | un
 }
 
 export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<void> {
+  themeContextHosts.set(uix, host);
   const version = (themeContextVersions.get(uix) ?? 0) + 1;
   themeContextVersions.set(uix, version);
   const bindings = await get_theme_context(uix);
-  if (themeContextVersions.get(uix) !== version) return;
+  if (themeContextVersions.get(uix) !== version || !uix.isConnected) return;
   if (Array.isArray(bindings) && bindings.some((binding) => typeof binding?.anchor === "string" && splitPath(binding.anchor).filter((step) => step.trim()).length > 1)) {
     watchThemeContextPaths(host, uix, bindings);
   } else {
@@ -630,7 +632,7 @@ export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<vo
     themeContextObservers.delete(uix);
   }
   const selected = await selectThemeContexts(host, uix, bindings);
-  if (themeContextVersions.get(uix) !== version) return;
+  if (themeContextVersions.get(uix) !== version || !uix.isConnected) return;
   const previous = themeContextTargets.get(uix) ?? new Set<HTMLElement>();
   for (const target of new Set([...previous, ...selected.keys()])) {
     let owners = themeContextOwners.get(target);
@@ -647,6 +649,26 @@ export async function applyThemeContext(host: HTMLElement, uix: Uix): Promise<vo
     updateThemeScope(target, choices[choices.length - 1]);
   }
   themeContextTargets.set(uix, new Set(selected.keys()));
+}
+
+/** Release path observers and scope ownership when the source node is detached. */
+export function disconnectThemeContext(uix: Uix): void {
+  themeContextVersions.set(uix, (themeContextVersions.get(uix) ?? 0) + 1);
+  themeContextObservers.get(uix)?.stop();
+  themeContextObservers.delete(uix);
+  for (const target of themeContextTargets.get(uix) ?? []) {
+    const owners = themeContextOwners.get(target);
+    if (!owners?.delete(uix)) continue;
+    const choices = Array.from(owners.values());
+    updateThemeScope(target, choices[choices.length - 1]);
+  }
+  themeContextTargets.delete(uix);
+}
+
+/** Re-resolve bindings after a detached source node is reconnected. */
+export function reconnectThemeContext(uix: Uix): void {
+  const host = themeContextHosts.get(uix);
+  if (host) void applyThemeContext(host, uix);
 }
 
 function watchThemeContextPaths(host: HTMLElement, uix: Uix, bindings: any[]): void {
@@ -697,6 +719,7 @@ function watchThemeContextPaths(host: HTMLElement, uix: Uix, bindings: any[]): v
       observed.add(root);
       observer.observe(root, { childList: true, attributes: true, subtree: true });
     }
+    if (root instanceof Element && root.shadowRoot) observeRoot(root.shadowRoot);
     for (const element of root.querySelectorAll("*")) {
       if (element.shadowRoot) observeRoot(element.shadowRoot);
     }
