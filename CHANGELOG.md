@@ -1,3 +1,10 @@
+## [9.2.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.4...v9.2.0-beta.5) (2026-11-30)
+
+
+### 🐞 Bug Fixes
+
+* Forge native card editor not able to edit ([2c98e26](https://github.com/Lint-Free-Technology/uix/commit/2c98e26596a59bb7fa2b61bed6e1117b4a419a15))
+
 ## [9.2.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.3...v9.2.0-beta.4) (2026-11-29)
 
 
