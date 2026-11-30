@@ -1804,7 +1804,10 @@ export class UixForgeEditor extends LitElement {
       return;
     }
     this._nativeError = undefined;
-    this._notifyValidityChanged();
+    // The containing HA editor emits its config change after its next update.
+    // Updating the dialog first makes it write its old value back into that
+    // editor before the change event is emitted, silently reverting the edit.
+    window.setTimeout(() => this._notifyValidityChanged(), 0);
     if (!isMapping(element_base) || typeof element_base.type !== "string") return;
     // Type changes are allowed only through the transactional element picker so
     // retaining the Forge overlay is always a deliberate choice.
