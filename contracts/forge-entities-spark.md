@@ -6,7 +6,7 @@ This contract defines the reusable `type: entities` Forge Spark. It selects Home
 
 The [Forge layered configuration contract](./forge-layered-configuration.md) remains authoritative for Foundry resolution, `element_base`, `element`, `element_disabled_paths`, template ownership, template nesting, and UIX configuration merging. The [Forge strategy and Configuration Spark contract](./forge-strategy-and-config-spark.md) defines the strategy mold and the later `type: config` phase. This contract adds one pre-generation data-source phase; it does not add an executable query language or a second configuration model.
 
-The Spark is available to every Forge mold. A strategy mold may use it to populate native strategy input, including `maintenance_hidden_entities`, before Home Assistant generates the strategy output.
+The Spark is available to every Forge mold. A strategy mold may use it to populate native strategy input, including the Home strategy's `maintenance_hidden_entities`, `climate_hidden_entities`, and `light_hidden_entities` lists, before Home Assistant generates the strategy output.
 
 ## Configuration
 
@@ -22,12 +22,12 @@ forge:
         include:
           - domain: browser_mod
 element:
-  type: home-overview
+  type: home
   maintenance_hidden_entities:
     - sensor.keep_visible_elsewhere
 ```
 
-The Spark selects every current `browser_mod` entity, appends the resulting IDs to the authored `maintenance_hidden_entities` list, and removes duplicates while retaining the first occurrence. The native `home-overview` strategy receives that final list. Forge does not remove rendered Maintenance entities or alter the native strategy's generated output.
+The Spark selects every current `browser_mod` entity, appends the resulting IDs to the authored `maintenance_hidden_entities` list, and removes duplicates while retaining the first occurrence. The native Home strategy receives that final list and passes it to the Maintenance Home Summary card as `hidden_entities`. `climate_hidden_entities` and `light_hidden_entities` work the same way for their matching summaries.
 
 ### Target and mode
 
@@ -47,15 +47,15 @@ The final array is de-duplicated by entity ID after entries are generated. The f
 
 ### Query-only results
 
-A Spark without `path` is query-only. It requires a non-empty `id` or `spark_id` and selects entity IDs using its `entities` and `filter` options, but does not alter the enclosing `element`. Its result is an internal membership set named by that identifier. A later Configuration Spark can reference the set with `$in_entities`, for example to remove generated cards whose `entity` is labelled `no-favs`. A Home Summary Spark in the same Forge may likewise use `{ $in_entities: <id> }` as an `include` or `exclude` selector.
+A Spark without `path` is query-only. It requires a non-empty `id` or `spark_id` and selects entity IDs using its `entities` and `filter` options, but does not alter the enclosing `element`. Its result is an internal membership set named by that identifier. A later Configuration Spark can reference the set with `$in_entities`, for example to remove generated cards whose `entity` is labelled `no-favs`.
 
-A named query-only result is also available to Forge element templates as its raw entity-ID list at `uixForge.entities["<id>"]`. Identifier-safe IDs may use dot notation, but bracket notation is safe for every ID. Forge resolves Spark source templates before it builds this mapping, so a Spark configuration cannot consume the result it produces. Path-backed Spark IDs remain available to Configuration Spark `$in_entities`, but not to Home Summary Spark selectors or this template mapping. A duplicated query-only ID is unavailable in the template mapping, just as a duplicated ID is ambiguous for `$in_entities`.
+A named query-only result is also available to Forge element templates as its raw entity-ID list at `uixForge.entities["<id>"]`. Identifier-safe IDs may use dot notation, but bracket notation is safe for every ID. Forge resolves Spark source templates before it builds this mapping, so a Spark configuration cannot consume the result it produces. Path-backed Spark IDs remain available to Configuration Spark `$in_entities`, but not to this template mapping. A duplicated query-only ID is unavailable in the template mapping, just as a duplicated ID is ambiguous for `$in_entities`.
 
 Query-only Sparks do not generate target entries, so `mode`, `sort`, `element`, and `entity_path` are invalid. A path-backed Spark with an `id` also exposes its raw selected entity IDs for `$in_entities`; its result never includes generated mapping entries, dividers, or section headings. If two resolved Entities Sparks use the same identifier, a Configuration Spark reference to that name fails as ambiguous rather than choosing one result.
 
 ## Generated entries
 
-Without `element`, each selected entity produces its entity-ID string. This supports any native option or config array that accepts entity IDs, including `maintenance_hidden_entities`, Map card `entities`, and an Entities card `entities` list.
+Without `element`, each selected entity produces its entity-ID string. This supports any native option or config array that accepts entity IDs, including the Home strategy's `maintenance_hidden_entities`, `climate_hidden_entities`, and `light_hidden_entities` options, Map card `entities`, and an Entities card `entities` list.
 
 ```yaml
 forge:
