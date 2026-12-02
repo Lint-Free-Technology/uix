@@ -167,6 +167,54 @@ Controls the appearance of the PIN / passphrase entry dialog shown when a lock e
 | `retry_delay` | number or string | — | How long to wait between code attempts after a wrong entry. Numbers are milliseconds; strings use human-readable units (e.g. `"10s"`). |
 | `max_retries` | number | — | Maximum consecutive wrong attempts before the extended delay kicks in. |
 | `max_retries_delay` | number or string | `30000` | How long to lock out after `max_retries` wrong attempts. Numbers are milliseconds; strings use human-readable units (e.g. `"30s"`, `"5m"`). |
+| `retry_action` | object | — | Home Assistant action to run after every wrong code entry. |
+| `failed_action` | object | — | Home Assistant action to run when a wrong entry reaches `max_retries`. |
+
+### Retry actions
+
+!!! info
+    Retry actions available in 9.2.0-beta.1
+
+Set `retry_action` to run an action after every wrong code entry, and `failed_action` to run an action when the configured `max_retries` threshold is reached. These are ordinary Home Assistant action objects, so they work for users who are not administrators. On the final wrong attempt UIX runs both actions: `retry_action` first, then `failed_action`.
+
+```yaml
+locks:
+  - code: 1234
+    admins: true
+    max_retries: 3
+    failed_action:
+      action: perform-action
+      perform_action: script.notify_uix_lock_attempt
+      data:
+        user: "$uix.user"
+        retry: "$uix.retry"
+        browser_id: "$uix.browser_id"
+```
+
+Lock-action `data` supports the explicit [UIX action data substitutions](../../extras/uix-actions.md#action-data-substitutions), including the current user, retry count, and Browser Mod browser ID. These are exact `$uix.*` values, not `{{ }}` templates.
+
+```yaml
+script:
+  notify_uix_lock_attempt:
+    alias: Notify about a UIX lock attempt
+    fields:
+      user:
+        required: true
+      retry:
+        required: true
+      browser_id:
+        required: false
+    sequence:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: UIX lock attempt
+          message: >-
+            {{ user }} entered an incorrect code (attempt {{ retry }}) from {{ browser_id or "an unknown browser" }}.
+```
+
+Define the script in Home Assistant and replace `mobile_app_your_phone` with your mobile app's notify action. The script's `{{ }}` expressions are native Home Assistant templates; UIX only resolves the `$uix.*` fields in the lock action.
+
+Use the same action under `retry_action` when every wrong entry should send a notification rather than only the entry that reaches `max_retries`.
 
 ---
 
