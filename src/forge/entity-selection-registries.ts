@@ -87,9 +87,6 @@ export function selectionRegistryKinds(sparks: Record<string, any>[] = []): Regi
     if (spark?.type === "entities") {
       visit(spark.filter?.include);
       visit(spark.filter?.exclude);
-    } else if (spark?.type === "home-summary") {
-      visit(spark.include);
-      visit(spark.exclude);
     }
   }
   return [...needed].sort();

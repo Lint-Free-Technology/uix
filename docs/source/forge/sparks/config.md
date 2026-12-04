@@ -192,106 +192,36 @@ The outer patch finds the Overview View in `/views` and wraps its `/strategy`, k
 - Use `path` or `select` to wrap one card.
 - Use `all: cards` with `where` to wrap every matching card. Add `required: false` if finding no cards is acceptable.
 
-#### Filter Maintenance on Home and on the page it opens
+#### Hide entities in a Home strategy
+
+Home Assistant's `home` strategy accepts a separate hidden-entity list for each supported summary. The strategy passes each list to its matching Home Summary card as `hidden_entities`, so UIX only needs to populate the native strategy input.
+
+The current Home strategy lists are `maintenance_hidden_entities`, `climate_hidden_entities`, and `light_hidden_entities`. Use an [Entities Spark](entities.md) for each list you want to generate. The same approach works for a manually configured `type: home-summary` card: set that card's `hidden_entities` directly.
 
 !!! info
-    Home Assistant developers are working on a standard way to filter entities in the Home dashboard strategy. When available, it may allow you to exclude entities directly in the Home strategy.
+    This needs a Home Assistant Frontend version that supports these Home strategy options. Earlier Frontends ignore unknown strategy keys.
 
-Use a shared exclusion list for the Home strategy Maintenance summary card and the page it opens. This example wraps the Maintenance summary card in both the main layout and the sidebar, then links both cards to a filtered Maintenance subview within the generated Home dashboard.
-
-1. In Home Assistant, create the label `excluded_from_maintenance` and assign it to the entities you want to leave out. Keep the Maintenance summary enabled in Home so Forge has a card to wrap.
-2. In UIX, create a [Foundry](../foundries.md) called `maintenance-exclusions` with the YAML below. It holds the filter for both the summary cards and the Maintenance subview.
-3. Use the dashboard YAML below. Change `/filtered-home-maintenance` in `navigation_path` to your dashboard's URL path and keep the ending `/maintenance`. See [creating and editing the dashboard](#create-or-edit-the-dashboard).
+Create the `excluded_from_maintenance` label in Home Assistant and assign it to the entities you want to hide. This complete dashboard example fills `maintenance_hidden_entities` with those entities. Home Assistant then hides them from the Maintenance summary.
 
 ```yaml
-# Foundry: maintenance-exclusions
-forge:
-  sparks:
-    - type: entities
-      id: excluded_from_maintenance
-      filter:
-        include:
-          - label: excluded_from_maintenance
-```
-
-```yaml
-title: Filtered Home Maintenance
+title: Filtered Home
 views: []
 strategy:
   type: custom:uix-forge
   forge:
     mold: strategy
     sparks:
-      - type: config
-        patches:
-          - op: wrap_strategy
-            select:
-              in: /views
-              match:
-                strategy:
-                  type: home-overview
-              path: /strategy
-            value:
-              forge:
-                mold: strategy
-                sparks:
-                  - type: config
-                    patches:
-                      - op: wrap_card
-                        all: cards
-                        where:
-                          type: home-summary
-                          summary: maintenance
-                        value:
-                          foundry: maintenance-exclusions
-                          forge:
-                            mold: card
-                            sparks:
-                              - type: home-summary
-                                exclude:
-                                  - $in_entities: excluded_from_maintenance
-                          element:
-                            tap_action:
-                              action: navigate
-                              # Replace this dashboard URL path if different.
-                              navigation_path: /filtered-home-maintenance/maintenance
-          - op: append
-            path: /views
-            value:
-              title: Maintenance
-              path: maintenance
-              subview: true
-              strategy:
-                type: custom:uix-forge
-                foundry: maintenance-exclusions
-                forge:
-                  mold: strategy
-                  sparks:
-                    - type: config
-                      patches:
-                        - op: remove_matching
-                          all: cards
-                          where:
-                            entity:
-                              $in_entities: excluded_from_maintenance
-                element:
-                  type: maintenance
+      - type: entities
+        path: /maintenance_hidden_entities
+        filter:
+          include:
+            - label: excluded_from_maintenance
   element:
     type: home
+    maintenance_hidden_entities: []
 ```
 
-On Overview, the [Home Summary Spark](home-summary.md) excludes the labelled entities from the native Maintenance count. The `tap_action` opens the appended subview.
-
-![Native Maintenance summary filtered and redirected by Forge](../../assets/page-assets/forge/config-spark-maintenance-shortcut.png)
-
-The subview runs Home Assistant's Maintenance strategy and uses the same Foundry filter to remove generated cards whose `entity` matches. In the screenshot, the labelled Carbon dioxide item is absent. The `subview: true` setting keeps Maintenance out of the tab bar.
-
-![Filtered Maintenance subview generated by the Home dashboard](../../assets/page-assets/forge/config-spark-maintenance-exclusion.png)
-
-!!! warning
-    The built-in Maintenance panel still uses Home Assistant's original list. Both it and the generated subview use the `maintenance` View strategy, but only the forged subview filters entities.
-
-You can use this same pattern for Lights or Security by wrapping the matching summary and creating a subview for its View strategy.
+To hide a label-selected set from Lights or Climate, change the path and empty array to `light_hidden_entities` or `climate_hidden_entities`. These native lists control Home Assistant's generated Home Summary cards; no Configuration Spark or wrapped card is needed. They do not configure the standalone Maintenance, Climate, or Lights panels.
 
 ### Remove labelled Favorites suggestions
 
