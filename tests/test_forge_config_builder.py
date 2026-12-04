@@ -1818,6 +1818,32 @@ def test_transform_spark_error_replaces_the_target_with_a_complete_error_config(
     }
 
 
+def test_spark_template_refresh_does_not_reload_badge_without_transforms() -> None:
+    output = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            (
+                "const fs = require('fs'); const esbuild = require('esbuild'); global.window = { addEventListener: () => {} }; global.customElements = { get: () => true, define: () => {} };"
+                "const source = fs.readFileSync(process.argv[1], 'utf8'); const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2020' }); const moduleObj = { exports: {} };"
+                "const customRequire = (name) => {"
+                " if (name === 'lit') return { html: () => {}, LitElement: class {}, nothing: undefined }; if (name === 'lit/decorators.js') return { property: () => () => {}, state: () => () => {} };"
+                " if (name === './uix-forge-types') return { UIX_FORGE_ALLOWED_CONFIG_KEYS: [], UIX_FORGE_ARRAY_MERGE_STRATEGIES: {}, UIX_FORGE_DEFAULT_TEMPLATE_VALUE: '', UIX_FORGE_FORGE_MOLDS: [], UIX_FORGE_NESTED_TEMPLATE_CLOSE: '>>', UIX_FORGE_NESTED_TEMPLATE_OPEN: '<<', UIX_FORGE_PASSTHROUGH_MARKER: '', UIX_FORGE_TYPE: 'uix-forge', UixForgeConfigBuilder: class {}, getNestedTemplateRawDelimiters: () => ({ openRaw: '', closeRaw: '' }), ignoreTemplate: () => false };"
+                " if (name === '../helpers/hass') return { getLovelaceRoot: () => {}, hass: async () => ({}), translate: (_h, value) => value }; if (name === '../helpers/templates') return { bind_template: () => {}, hasTemplate: () => false, unbind_template: () => {} }; if (name === '../helpers/apply_uix') return { apply_uix: () => {}, buildMacros: () => '', buildBillets: () => '' }; if (name === './molds/uix-mold') return { UIX_FORGE_MOLD_CLASSES: {} }; if (name === './sparks/uix-spark-controller') return { UixForgeSparkController: class {} }; throw new Error(name); };"
+                "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
+                "const events = []; const forge = Object.create(moduleObj.exports.UixForge.prototype); const sparks = [{ type: 'search', actions: { replace_text: { find: 'LookForThis', replace: '21' } } }, { type: 'search', actions: { replace_text: { find: 'LookForThis', replace: 'KMI' } } }];"
+                "Object.assign(forge, { _mold: { type: 'badge', refresh: () => events.push('mold'), templateVariables: () => ({}) }, _sparkController: { queryOnlyEntityResultsSignature: () => '[]', setConfig: (configs) => { events.push(configs.map((spark) => spark.actions.replace_text.replace)); return false; }, transformConfig: (config) => config, templateVariables: () => ({}) }, _forgeConfig: { config: { sparks } }, _forgedElementConfig: { config: { type: 'entity' } }, _layeredMode: false, templatesReady: true, config: {} }); forge.refreshForgedElement = () => events.push('reload');"
+                "forge.refreshForge(['sparks', '0', 'actions', 'replace_text', 'replace']); process.stdout.write(JSON.stringify(events));"
+            ),
+            str(FORGE_TS),
+        ],
+        cwd=REPO_ROOT,
+        text=True,
+    )
+
+    assert json.loads(output) == [["21", "KMI"]]
+
+
 def test_invalid_query_source_does_not_block_replacement_or_visible_transform_error() -> None:
     output = subprocess.check_output(
         [
