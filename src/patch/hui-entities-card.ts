@@ -7,27 +7,48 @@ import { ModdedElement } from "../helpers/apply_uix";
 Patch the hui-entities-card specifically in order to handle individual styling of each row
 */
 
+const patchedRows = new WeakSet<object>();
+const rowsWrappers = new WeakMap<object, Function>();
+
+function applyRow(card, row, config) {
+  if (!row || config?.type === "custom:mod-card" || patchedRows.has(row)) return;
+  patchedRows.add(row);
+
+  const cls = config?.type ?
+    `type-${config.type.replace?.(":", "-")}` : "type-entity";
+  const apply = async () => {
+    await await_element(row);
+    patch_object(row, ModdedElement);
+    apply_uix(row, "row", config?.uix ?? config?.card_mod, { config }, true, cls);
+    row.removeEventListener("ll-rebuild", apply);
+    row.addEventListener("ll-rebuild", apply);
+  };
+
+  Promise.all([card.updateComplete]).then(() => apply());
+}
+
 @patch_element("hui-entities-card")
 class HuiEntitiesCardPatch extends ModdedElement {
+  _rows;
+
+  setConfig(_orig, config, ...rest) {
+    const retval = _orig?.(config, ...rest);
+    if (typeof this._rows !== "function" || rowsWrappers.get(this) === this._rows) return retval;
+
+    const original = this._rows;
+    const wrapper = (entities, ...args) => {
+      const rows = original.call(this, entities, ...args);
+      rows?.forEach((row, index) => applyRow(this, row, entities[index]));
+      return rows;
+    };
+    this._rows = wrapper;
+    rowsWrappers.set(this, wrapper);
+    return retval;
+  }
+
   _renderEntity(_orig, config, ...rest) {
     const retval = _orig?.(config, ...rest);
-    if (config?.type === "custom:mod-card") return retval;
-
-    if (!retval?.values) return retval;
-    const row = retval.values[1];
-    if (!row) return retval;
-
-    const cls = config?.type ? 
-      `type-${config.type.replace?.(":", "-")}` : "type-entity";
-    const apply = async () => {
-      await await_element(row);
-      patch_object(row, ModdedElement);
-      apply_uix(row, "row", config?.uix ?? config?.card_mod, { config }, true, cls);
-      row.addEventListener("ll-rebuild", apply);
-    };
-
-    Promise.all([this.updateComplete]).then(() => apply());
-
+    applyRow(this, retval?.values?.[1], config);
     return retval;
   }
 }
