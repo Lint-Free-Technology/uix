@@ -216,7 +216,7 @@ def test_toast_forwards_supporting_text_and_icon_action_options(popover_page: Pa
 
     page.evaluate("toastNotifications[0].action.action()")
     page.evaluate("toastNotifications[0].secondaryAction.action()")
-    assert page.evaluate("hassActions.map(({ detail }) => detail.config.tap_action)") == [
+    assert page.evaluate("hassActions.map(({ config }) => config.tap_action)") == [
         {"action": "more-info", "entity": "light.bed_light"},
         {"action": "toggle"},
     ]
