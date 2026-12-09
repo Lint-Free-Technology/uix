@@ -1,0 +1,33 @@
+id: entity_row_style
+description: "Individual entities rows receive their own UIX and card-mod styles"
+view_path: entity-row-style
+
+card:
+  type: entities
+  entities:
+    - entity: light.bed_light
+      uix:
+        style: ":host { color: rgb(255, 0, 0); }"
+    - entity: light.ceiling_lights
+      card_mod:
+        style: ":host { color: rgb(0, 128, 0); }"
+    - entity: switch.decorative_lights
+      uix:
+        style: ":host { color: rgb(0, 0, 255); }"
+
+assertions:
+  - type: css_property
+    root: hui-entities-card
+    selector: "#states > div:nth-child(1) > *"
+    property: color
+    expected: "rgb(255, 0, 0)"
+  - type: css_property
+    root: hui-entities-card
+    selector: "#states > div:nth-child(2) > *"
+    property: color
+    expected: "rgb(0, 128, 0)"
+  - type: css_property
+    root: hui-entities-card
+    selector: "#states > div:nth-child(3) > *"
+    property: color
+    expected: "rgb(0, 0, 255)"
