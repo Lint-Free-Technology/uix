@@ -1396,7 +1396,6 @@ export class UixForge extends LitElement {
       // must also run when the final Spark was removed so its original config
       // is restored.
       if (hasTransforms) this.refreshForgedElement([]);
-      else this._mold.refresh([]);
     } else {
       this._mold.refresh(path);
     }

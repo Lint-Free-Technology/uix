@@ -1,3 +1,17 @@
+### [9.2.1-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v9.2.1-beta.0...v9.2.1-beta.1) (2026-12-09)
+
+
+### 🐞 Bug Fixes
+
+* Update entity row patch to work with Home Assistant 2027.1.0 ([#767](https://github.com/Lint-Free-Technology/uix/issues/767)) ([292c531](https://github.com/Lint-Free-Technology/uix/commit/292c53195baab2fa7ec3edb733663b77f744d4c5))
+
+### [9.2.1-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0...v9.2.1-beta.0) (2026-12-04)
+
+
+### 🐞 Bug Fixes
+
+* Don't reload badge when no configuration-transforming Sparks are present. ([3beb96e](https://github.com/Lint-Free-Technology/uix/commit/3beb96e150070df88ba34d0084441231571f121c))
+
 ## [9.2.0](https://github.com/Lint-Free-Technology/uix/compare/v9.1.0...v9.2.0) (2026-12-02)
 
 
