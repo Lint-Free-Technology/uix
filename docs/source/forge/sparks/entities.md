@@ -227,7 +227,6 @@ To collect IDs for another Spark or a template, give the Entities Spark a unique
 | Where you want to use the IDs | How to use them |
 | --- | --- |
 | [Configuration Spark](config.md#select-and-where-matchers) | Use `$in_entities: <id>` with a named Entities Spark in the same Forge. That Spark can also write to a `path`. |
-| [Home Summary Spark](home-summary.md#reuse-an-entities-spark-filter) | Use `$in_entities: <id>` with a query-only Spark in the same Card Forge. |
 | Forge element or wrapper styling template | Read `uixForge.entities["<id>"]` from a query-only Spark in the same Forge. |
 
 ### Use a query result in templates
@@ -268,7 +267,7 @@ forge:
           - label: excluded_from_maintenance
 ```
 
-The [filtered Maintenance dashboard](config.md#wrap-generated-cards) refers to this Foundry and uses its query-only result with `$in_entities`. To turn the same filter into an Entities card, repeat the Spark's `type` and `id` and add `path: /entities` in the card's Forge.
+To turn the shared filter into an Entities card, repeat the Spark's `type` and `id` and add `path: /entities` in the card's Forge.
 
 ```yaml
 type: custom:uix-forge
@@ -286,7 +285,7 @@ element:
   entities: []
 ```
 
-Forge merges the two Spark definitions by type and ID. This card runs the shared filter and writes the result to `/entities`. The dashboard's other Forges still run their own query-only Spark from the same Foundry.
+Forge merges the two Spark definitions by type and ID. This card runs the shared filter and writes the result to `/entities`. Other Forges using the Foundry run the filter independently.
 
 ## Inspect a list
 
@@ -301,14 +300,14 @@ window.uix_inspect.entities.ids;
 
 If the Forge has several Entities Sparks, pass the Spark's `id` or `spark_id` as the second argument, for example `await uix_entities_inspect($0, "excluded_from_maintenance")`. You can also pass a number, starting at `0` for the first Entities Spark.
 
-For a strategy, pass the Forge strategy settings as a JavaScript object. Start at `type: custom:uix-forge` inside `strategy:` in your dashboard YAML. Here is the Maintenance strategy from the [filtered Home dashboard](config.md#wrap-generated-cards), assuming you have created its Foundry.
+For a strategy, pass the Forge strategy settings as a JavaScript object. Start at `type: custom:uix-forge` inside `strategy:` in your dashboard YAML. This example inspects the Foundry filter for a Home strategy.
 
 ```js
 await uix_entities_inspect({
   type: "custom:uix-forge",
   foundry: "maintenance-exclusions",
   forge: { mold: "strategy" },
-  element: { type: "maintenance" },
+  element: { type: "home" },
 }, "excluded_from_maintenance");
 window.uix_inspect.entities.ids;
 ```
