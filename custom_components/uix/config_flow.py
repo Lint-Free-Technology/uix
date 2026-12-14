@@ -1,9 +1,11 @@
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -30,6 +32,10 @@ from .const import (
     CONF_UIX_BROKER,
     CONF_UIX_BROKER_FILES,
     CONF_FOUNDRY_FILES,
+    CONF_UIX_LOCKS,
+    CONF_UIX_LOCK_FILES,
+    DATA_PRIVATE_LOCK_FILES,
+    LEGACY_BROKER_LOCK,
     CONF_HASS_THROTTLE_ENABLE,
     CONF_HASS_THROTTLE_MS,
     DEFAULT_HASS_THROTTLE_MS,
@@ -51,6 +57,21 @@ from .custom_sidebar_panel import (
     get_custom_sidebar_panels,
 )
 from .helpers import validate_broker_file, validate_foundry_file
+from .lock_access import validate_lock_file
+
+
+def _lock_file_conflicts(hass: HomeAssistant, file_path: str, public_paths: list[str]) -> bool:
+    """Keep registered private lock files out of public configuration sources."""
+    path = Path(hass.config.path(file_path)).resolve()
+    public_www = Path(hass.config.path("www")).resolve()
+    return path.is_relative_to(public_www) or any(
+        path == Path(hass.config.path(other)).resolve() for other in public_paths
+    )
+
+
+def _same_lock_file(hass: HomeAssistant, file_path: str, registered: list[str]) -> bool:
+    path = Path(hass.config.path(file_path)).resolve()
+    return any(path == Path(hass.config.path(other)).resolve() for other in registered)
 
 
 class UixConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -107,6 +128,9 @@ class UixOptionsFlow(OptionsFlow):
         self._broker_files: list[str] = list(
             config_entry.options.get(CONF_UIX_BROKER_FILES, [])
         )
+        self._locks: dict[str, Any] = dict(config_entry.options.get(CONF_UIX_LOCKS, {}))
+        self._lock_files: list[str] = list(config_entry.options.get(CONF_UIX_LOCK_FILES, []))
+        self._lock_name: str | None = None
         self._custom_sidebar_panels = get_custom_sidebar_panels(config_entry.options)
         self._foundry_name: str | None = None
         self._custom_sidebar_panel_id: str | None = None
@@ -122,6 +146,8 @@ class UixOptionsFlow(OptionsFlow):
                 "foundry_file_menu",
                 "broker_settings",
                 "broker_file_menu",
+                "lock_menu",
+                "lock_file_menu",
                 "custom_sidebar_panel_menu",
                 "performance_settings",
                 "experimental_settings",
@@ -381,6 +407,138 @@ class UixOptionsFlow(OptionsFlow):
                 "foundry_files_list": foundry_files_list,
             },
         )
+
+    async def async_step_lock_menu(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Manage lock definitions stored in the UIX options."""
+        return self.async_show_menu(
+            step_id="lock_menu",
+            menu_options=["add_lock", "edit_lock", "delete_lock"],
+            description_placeholders={
+                "locks_list": "\n".join(f"- {name}" for name in self._locks) or "_None_",
+                "locks_docs_link": "[Lock documentation](https://uix.lf.technology/forge/sparks/lock/)",
+            },
+        )
+
+    async def async_step_add_lock(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Create an administrator-managed lock definition."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = user_input["name"].strip()
+            config = user_input["config"]
+            if not name or name in {"@allow", LEGACY_BROKER_LOCK}:
+                errors["name"] = "invalid_lock_name"
+            elif name in self._locks:
+                errors["name"] = "lock_already_exists"
+            if not isinstance(config, dict):
+                errors["config"] = "invalid_config"
+            if not errors:
+                self._locks[name] = config
+                return self.async_create_entry(
+                    title="", data={**self._config_entry.options, CONF_UIX_LOCKS: self._locks}
+                )
+        return self.async_show_form(
+            step_id="add_lock",
+            data_schema=vol.Schema({vol.Required("name"): cv.string, vol.Required("config"): ObjectSelector()}),
+            errors=errors,
+        )
+
+    async def async_step_edit_lock(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose a UI-managed lock to edit."""
+        if not self._locks:
+            return self.async_abort(reason="no_locks")
+        if user_input is not None:
+            self._lock_name = user_input["name"]
+            return await self.async_step_edit_lock_config()
+        return self.async_show_form(
+            step_id="edit_lock", data_schema=vol.Schema({vol.Required("name"): vol.In(list(self._locks))})
+        )
+
+    async def async_step_edit_lock_config(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Update a UI-managed lock definition."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            config = user_input["config"]
+            if not isinstance(config, dict):
+                errors["config"] = "invalid_config"
+            else:
+                self._locks[self._lock_name] = config
+                return self.async_create_entry(
+                    title="", data={**self._config_entry.options, CONF_UIX_LOCKS: self._locks}
+                )
+        return self.async_show_form(
+            step_id="edit_lock_config",
+            data_schema=vol.Schema({vol.Required("config", default=self._locks[self._lock_name]): ObjectSelector()}),
+            description_placeholders={"name": self._lock_name}, errors=errors,
+        )
+
+    async def async_step_delete_lock(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Remove a UI-managed lock definition."""
+        if not self._locks:
+            return self.async_abort(reason="no_locks")
+        if user_input is not None:
+            self._locks.pop(user_input["name"], None)
+            return self.async_create_entry(
+                title="", data={**self._config_entry.options, CONF_UIX_LOCKS: self._locks}
+            )
+        return self.async_show_form(
+            step_id="delete_lock", data_schema=vol.Schema({vol.Required("name"): vol.In(list(self._locks))})
+        )
+
+    async def async_step_lock_file_menu(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show registered private lock files."""
+        return self.async_show_menu(
+            step_id="lock_file_menu",
+            menu_options=["register_lock_file", "deregister_lock_file", "reload_lock_files"],
+            description_placeholders={
+                "lock_files_list": "\n".join(f"- {path}" for path in self._lock_files) or "_None_",
+                "locks_docs_link": "[Lock documentation](https://uix.lf.technology/forge/sparks/lock/)",
+            },
+        )
+
+    async def async_step_register_lock_file(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Register an existing YAML file as a private lock source."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            file_path = user_input["file_path"].strip()
+            if await self.hass.async_add_executor_job(_same_lock_file, self.hass, file_path, self._lock_files):
+                errors["file_path"] = "lock_file_already_added"
+            elif await self.hass.async_add_executor_job(
+                _lock_file_conflicts, self.hass, file_path, [*self._foundry_files, *self._broker_files]
+            ):
+                errors["file_path"] = "lock_file_public"
+            else:
+                error = await self.hass.async_add_executor_job(validate_lock_file, self.hass, file_path)
+                if error:
+                    errors["file_path"] = error
+                else:
+                    self._lock_files.append(file_path)
+                    # Protect the path before it becomes a registered lock source.
+                    self.hass.data[DATA_PRIVATE_LOCK_FILES] = tuple(self._lock_files)
+                    return self.async_create_entry(
+                        title="", data={**self._config_entry.options, CONF_UIX_LOCK_FILES: self._lock_files}
+                    )
+        return self.async_show_form(
+            step_id="register_lock_file", data_schema=vol.Schema({vol.Required("file_path"): cv.string}), errors=errors,
+        )
+
+    async def async_step_deregister_lock_file(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Deregister a lock file without deleting it."""
+        if not self._lock_files:
+            return self.async_abort(reason="no_lock_files")
+        if user_input is not None:
+            self._lock_files.remove(user_input["file_path"])
+            return self.async_create_entry(
+                title="", data={**self._config_entry.options, CONF_UIX_LOCK_FILES: self._lock_files}
+            )
+        return self.async_show_form(
+            step_id="deregister_lock_file",
+            data_schema=vol.Schema({vol.Required("file_path"): vol.In(self._lock_files)}),
+        )
+
+    async def async_step_reload_lock_files(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Refresh client decisions after editing registered files."""
+        self.hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
+        return self.async_create_entry(title="", data=self._config_entry.options)
 
     async def async_step_performance_settings(
         self, user_input: dict[str, Any] | None = None

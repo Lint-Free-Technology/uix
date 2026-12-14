@@ -1,0 +1,21 @@
+uix_locks:
+  test_pin:
+    code: "1234"
+    admins: true
+  test_first:
+    code: "1234"
+    admins: true
+    active: '{{ is_state("input_boolean.test_boolean", "on") }}'
+    confirmation:
+      title: First Lock
+      text: Bed Light
+  test_second_off:
+    admins: true
+    active: '{{ is_state("light.bed_light", "on") }}'
+    confirmation:
+      title: Second Lock
+      text: Bed Light
+  test_second:
+    admins: true
+    confirmation:
+      title: Second Lock

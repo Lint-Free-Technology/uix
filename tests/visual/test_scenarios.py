@@ -57,6 +57,7 @@ def test_scenario(
     ha_scenario_page,
     ha_url: str,
     ha_lovelace_url_path: str,
+    request: pytest.FixtureRequest,
 ) -> None:
     """Run a single UIX visual scenario defined in a YAML file.
 
@@ -66,6 +67,8 @@ def test_scenario(
     activates the named HA theme before navigation and resets it afterwards.
     """
     scenario = _SCENARIO_MAP[scenario_id]
+    if scenario_id in {"forge_spark_lock", "forge_spark_lock_badge", "broker_lock"}:
+        request.getfixturevalue("ha_lock_file")
     theme = scenario.get("theme")
 
     push_scenario(ha, ha_lovelace_url_path, scenario)

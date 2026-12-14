@@ -9,6 +9,7 @@ import voluptuous as vol
 
 from .helpers import check_all_broker_files, get_all_broker_configs, resolve_foundries, get_all_foundries, validate_broker_file, validate_foundry_file, check_all_foundry_files
 from .frontend import async_get_frontend_asset_snapshot
+from .lock_access import async_register_lock_commands, check_all_lock_files
 from .const import (
     CONF_ALWAYS_PATCH_HA_CARD,
     CONF_STYLE_CUSTOM_PANELS,
@@ -27,9 +28,12 @@ from .const import (
     WS_REMOVE_BROKER_FILE,
     WS_RELOAD_BROKER_FILES,
     WS_CHECK_BROKER_FILES,
+    WS_RELOAD_LOCK_FILES,
+    WS_CHECK_LOCK_FILES,
     CONF_FOUNDRIES,
     CONF_UIX_BROKER,
     CONF_UIX_BROKER_FILES,
+    CONF_UIX_LOCK_FILES,
     CONF_FOUNDRY_FILES,
     CONF_HASS_THROTTLE_ENABLE,
     CONF_HASS_THROTTLE_MS,
@@ -416,6 +420,25 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         result = await hass.async_add_executor_job(check_all_broker_files, hass, file_paths)
         connection.send_result(msg["id"], result)
 
+    @websocket_api.websocket_command({vol.Required("type"): WS_RELOAD_LOCK_FILES})
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def handle_reload_lock_files(hass: HomeAssistant, connection, msg):
+        """Refresh lock decisions for connected clients."""
+        hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
+        connection.send_result(msg["id"], {})
+
+    @websocket_api.websocket_command({vol.Required("type"): WS_CHECK_LOCK_FILES})
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def handle_check_lock_files(hass: HomeAssistant, connection, msg):
+        """Validate registered private lock files for an administrator."""
+        entries = hass.config_entries.async_entries(DOMAIN)
+        file_paths = list(entries[0].options.get(CONF_UIX_LOCK_FILES, [])) if entries else []
+        result = await hass.async_add_executor_job(check_all_lock_files, hass, file_paths)
+        connection.send_result(msg["id"], result)
+
+    async_register_lock_commands(hass)
     async_register_command(hass, handle_connect)
     async_register_command(hass, handle_log)
     async_register_command(hass, handle_get_foundries)
@@ -429,3 +452,5 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
     async_register_command(hass, handle_remove_broker_file)
     async_register_command(hass, handle_reload_broker_files)
     async_register_command(hass, handle_check_broker_files)
+    async_register_command(hass, handle_reload_lock_files)
+    async_register_command(hass, handle_check_lock_files)

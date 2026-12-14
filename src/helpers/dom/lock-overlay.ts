@@ -1,13 +1,14 @@
 import { actionHandlerBind } from "./action-handler";
 import { parseDuration } from "../common/parse-duration";
+import { hass } from "../hass";
 import { LockTargetAdapter, getLockTargetAdapter } from "../../helpers/dom/lock-target-adapters";
 import {
   CodeDialogConfig,
-  createLockRetryState,
   getLockAccessState,
-  LockEntry,
-  LockRetryState,
+  LockAccessState,
   LockUser,
+  LockEntry,
+  createLockRetryState,
   requestLockAccess,
 } from "../lock-access";
 
@@ -29,8 +30,10 @@ export interface LockOverlayConfig {
   icon_unlocked_color?: string;
   icon_position?: LockIconPosition;
   icon_size?: string | number;
-  permissive?: boolean;
   locks?: LockEntry[];
+  secure_locks?: string | string[];
+  backend_locks?: unknown;
+  permissive?: boolean;
   code_dialog?: CodeDialogConfig;
 }
 
@@ -40,6 +43,7 @@ export interface LockOverlayOptions {
   /** Optional attribute used to identify overlays owned by this consumer. */
   overlayAttribute?: string;
   getUser: () => LockUser | undefined;
+  getTemplateVariables?: () => Record<string, any>;
   isRow?: () => boolean;
   onUnlocked?: (overlay: HTMLElement) => void;
 }
@@ -59,8 +63,18 @@ export class UixLockOverlay {
   private borderObserver: ResizeObserver | null = null;
   private borderSurface: HTMLElement | null = null;
   private unlocked = false;
-  private retryState: LockRetryState = createLockRetryState();
   private visualNeedsUpdate = true;
+  private access: LockAccessState = { requiresUnlock: false, blocked: true };
+  private accessGeneration = 0;
+  private challengeGeneration = 0;
+  private lockKey = "";
+  private retryState = createLockRetryState();
+  private dynamicTimer: ReturnType<typeof setTimeout> | null = null;
+  private dynamicEnabled = false;
+  private accessUnsubscribe: (() => void) | null = null;
+  private accessSubscriptionPending = false;
+  private accessSubscriptionGeneration = 0;
+  private accessRefreshPending = false;
 
   constructor(private readonly options: LockOverlayOptions) {}
 
@@ -69,18 +83,108 @@ export class UixLockOverlay {
   }
 
   configure(config: LockOverlayConfig): void {
+    const previousConfirmations = Array.isArray(this.config.locks) ? this.config.locks.map((lock) => lock?.confirmation) : undefined;
+    const confirmations = Array.isArray(config.locks) ? config.locks.map((lock) => lock?.confirmation) : undefined;
+    if (JSON.stringify(previousConfirmations) !== JSON.stringify(confirmations)) this.challengeGeneration++;
     this.config = config;
+    const locks = Array.isArray(config.locks) ? config.locks.map((lock) => {
+      if (!lock || typeof lock !== "object") return lock;
+      const { confirmation, retry_action, failed_action, ...policy } = lock;
+      return policy;
+    }) : config.locks;
+    const key = JSON.stringify({ locks, secure_locks: config.secure_locks, backend_locks: config.backend_locks, permissive: config.permissive });
+    if (key !== this.lockKey) {
+      this.lockKey = key;
+      this.retryState = createLockRetryState();
+      this.unlocked = false;
+      this.resetAccessSubscription();
+      this.refreshAccess();
+    }
     this.visualNeedsUpdate = true;
     if (this.overlay) this.update();
   }
 
   /** Re-evaluate visibility and access when the active user changes. */
-  refreshAccess(): void {
-    this.update();
+  refreshAccess(preserveState = false): void {
+    const generation = ++this.accessGeneration;
+    if (!preserveState) {
+      this.challengeGeneration++;
+      this.unlocked = false;
+      if (this.relockTimer !== null) clearTimeout(this.relockTimer);
+      this.relockTimer = null;
+      this.access = { requiresUnlock: false, blocked: true };
+      this.update();
+    }
+    void getLockAccessState(this.accessConfig(), this.options.getUser()).then((state) => {
+      if (generation !== this.accessGeneration) return;
+      if (preserveState && this.unlocked) {
+        this.accessRefreshPending = true;
+        return;
+      }
+      if (preserveState && (state.requiresUnlock !== this.access.requiresUnlock
+          || state.blocked !== this.access.blocked || state.invalid !== this.access.invalid || state.codeFormat !== this.access.codeFormat
+          || JSON.stringify(state.confirmation) !== JSON.stringify(this.access.confirmation))) {
+        this.challengeGeneration++;
+      }
+      this.access = state;
+      this.dynamicEnabled = state.dynamic === true;
+      void this.syncAccessSubscription();
+      this.update();
+    });
+  }
+
+  /** Re-evaluate backend templates after Home Assistant state changes. */
+  refreshDynamic(): void {
+    if (!this.dynamicEnabled || this.unlocked || this.dynamicTimer !== null) return;
+    this.dynamicTimer = setTimeout(() => {
+      this.dynamicTimer = null;
+      if (this.unlocked) this.accessRefreshPending = true;
+      else this.refreshAccess(true);
+    }, 250);
+  }
+
+  private resetAccessSubscription(): void {
+    this.accessSubscriptionGeneration++;
+    this.accessUnsubscribe?.();
+    this.accessUnsubscribe = null;
+    this.accessSubscriptionPending = false;
+    this.accessRefreshPending = false;
+  }
+
+  private async syncAccessSubscription(): Promise<void> {
+    if (this.config.locks !== undefined) return;
+    const ids = typeof this.config.secure_locks === "string" ? [this.config.secure_locks] : this.config.secure_locks;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== "string" || !id)) return;
+    if (this.accessUnsubscribe || this.accessSubscriptionPending) return;
+    this.accessSubscriptionPending = true;
+    const generation = ++this.accessSubscriptionGeneration;
+    try {
+      const hs = await hass();
+      const unsubscribe = await hs.connection.subscribeMessage(() => {
+        if (this.unlocked) this.accessRefreshPending = true;
+        else this.refreshAccess(true);
+      }, { type: "uix/lock/subscribe", locks: ids });
+      if (generation !== this.accessSubscriptionGeneration) unsubscribe();
+      else {
+        this.accessUnsubscribe = unsubscribe;
+        // Close the gap between the initial status request and subscribing.
+        this.refreshAccess(true);
+      }
+    } catch {
+      // A failed subscription must not turn an unresolved policy into access.
+      if (generation === this.accessSubscriptionGeneration) {
+        this.challengeGeneration++;
+        this.access = { requiresUnlock: false, blocked: true };
+        this.update();
+      }
+    } finally {
+      if (generation === this.accessSubscriptionGeneration) this.accessSubscriptionPending = false;
+    }
   }
 
   attach(target: HTMLElement): HTMLElement {
     if (this.target && this.target !== target) this.detach();
+    if (!this.target && this.accessGeneration > 1) this.refreshAccess();
     this.target = target;
     this.adapter ??= getLockTargetAdapter(target);
 
@@ -129,6 +233,10 @@ export class UixLockOverlay {
   }
 
   detach(): void {
+    this.resetAccessSubscription();
+    this.dynamicEnabled = false;
+    if (this.dynamicTimer !== null) clearTimeout(this.dynamicTimer);
+    this.dynamicTimer = null;
     if (this.relockTimer !== null) clearTimeout(this.relockTimer);
     this.relockTimer = null;
     this.borderObserver?.disconnect();
@@ -137,6 +245,9 @@ export class UixLockOverlay {
     if (this.adapter && this.target) this.adapter.cleanup(this.target);
     this.adapter = null;
     this.target = null;
+    this.unlocked = false;
+    this.accessGeneration++;
+    this.challengeGeneration++;
     this.overlay?.remove();
     this.overlay = null;
     this.icon = null;
@@ -164,14 +275,16 @@ export class UixLockOverlay {
 
   private accessConfig() {
     return {
-      locks: Array.isArray(this.config.locks) ? this.config.locks : [],
-      permissive: this.config.permissive === true,
+      locks: this.config.locks,
+      secure_locks: this.config.secure_locks,
+      backend_locks: this.config.backend_locks,
+      permissive: this.config.permissive,
       code_dialog: this.config.code_dialog && typeof this.config.code_dialog === "object" ? this.config.code_dialog : {},
     };
   }
 
   private accessState() {
-    return getLockAccessState(this.accessConfig(), this.options.getUser());
+    return this.access;
   }
 
   private update(): void {
@@ -292,7 +405,10 @@ export class UixLockOverlay {
   private async handleUnlockAttempt(): Promise<void> {
     const overlay = this.overlay;
     if (!overlay || this.unlocked) return;
-    if (!await requestLockAccess({ config: this.accessConfig(), user: this.options.getUser(), anchor: overlay, retryState: this.retryState })) return;
+    const generation = this.challengeGeneration;
+    if (!await requestLockAccess({ config: this.accessConfig(), user: this.options.getUser(), anchor: overlay,
+      templateVariables: this.options.getTemplateVariables?.(), retryState: this.retryState })) return;
+    if (generation !== this.challengeGeneration || overlay !== this.overlay) return;
     this.unlocked = true;
     this.update();
     this.animateIcon(true);
@@ -302,6 +418,10 @@ export class UixLockOverlay {
       this.unlocked = false;
       this.update();
       this.animateIcon(false);
+      if (this.accessRefreshPending) {
+        this.accessRefreshPending = false;
+        this.refreshAccess();
+      } else this.refreshDynamic();
     }, parseDuration(this.config.duration) ?? 3000);
   }
 

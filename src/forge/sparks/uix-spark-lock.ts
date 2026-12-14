@@ -6,7 +6,7 @@ import { UixForgeSparkBase } from "./uix-spark-base";
 /** Forge wrapper for the shared lock overlay. */
 export class UixForgeSparkLock extends UixForgeSparkBase {
   type = "lock";
-  static readonly editorOptions = ["for", "entity", "locks", "permissive", "code_dialog", "action", "icon_locked", "icon_unlocked", "icon_locked_color", "icon_unlocked_color", "icon_size", "icon_position", "duration", "unlocked_action"];
+  static readonly editorOptions = ["for", "entity", "locks", "secure_locks", "permissive", "code_dialog", "action", "icon_locked", "icon_unlocked", "icon_locked_color", "icon_unlocked_color", "icon_size", "icon_position", "duration", "unlocked_action"];
 
   private targetSelector = "";
   private entity = "";
@@ -19,6 +19,7 @@ export class UixForgeSparkLock extends UixForgeSparkBase {
       id: `uix-forge-lock-${Math.random().toString(36).slice(2, 11)}`,
       overlayAttribute: "data-uix-forge-lock-id",
       getUser: () => this.controller.forge.hass?.user,
+      getTemplateVariables: () => ({ config: { ...this.controller.forge.config, element: this.controller.forge.forgedElementConfig } }),
       isRow: () => this.controller.forge.mold?.isRow() === true,
       onUnlocked: (overlay) => this.executeUnlockAction(overlay),
     });
@@ -38,6 +39,13 @@ export class UixForgeSparkLock extends UixForgeSparkBase {
   }
 
   updated(_changedProperties: PropertyValues): void {
+    if (_changedProperties.has("hass")) {
+      const previous = _changedProperties.get("hass") as any;
+      const current = this.controller.forge.hass;
+      if (previous?.user?.id !== current?.user?.id || previous?.user?.name !== current?.user?.name
+          || previous?.user?.is_admin !== current?.user?.is_admin || previous?.connected !== current?.connected) this.lock.refreshAccess();
+      else if (previous?.states !== current?.states) this.lock.refreshDynamic();
+    }
     this.attach(this._beginUpdate());
   }
 
