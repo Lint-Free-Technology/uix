@@ -32,7 +32,7 @@
     "@lit/context": "^1.1.6",
     "@watchable/unpromise": "^1.0.2",
     "color-name": "^2.1.1",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.5.1",
     "lit": "^3.3.3",
     "parse-duration": "^2.1.11",
     "tinykeys": "^4.0.1"
