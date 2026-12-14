@@ -21,7 +21,7 @@
     "@rollup/plugin-babel": "^7.2.0",
     "@rollup/plugin-commonjs": "^29.1.0",
     "@rollup/plugin-json": "^6.2.0",
-    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-node-resolve": "^16.1.0",
     "rollup": "^4.70.0",
     "rollup-plugin-esbuild": "^6.2.1",
     "tslib": "^2.9.1",
