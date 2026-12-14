@@ -10,6 +10,7 @@ import voluptuous as vol
 from .helpers import check_all_broker_files, get_all_broker_configs, resolve_foundries, get_all_foundries, validate_broker_file, validate_foundry_file, check_all_foundry_files
 from .frontend import async_get_frontend_asset_snapshot
 from .lock_access import async_register_lock_commands, check_all_lock_files
+from .client_log import log_client_message
 from .const import (
     CONF_ALWAYS_PATCH_HA_CARD,
     CONF_STYLE_CUSTOM_PANELS,
@@ -179,8 +180,8 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         }
     )
     def handle_log(hass, connection, msg):
-        """Print a debug message."""
-        _LOGGER.info(f"LOG MESSAGE: {msg['message']}")
+        """Log a bounded debug message from the authenticated client."""
+        log_client_message(connection, msg["message"])
 
     @websocket_api.websocket_command(
         {
