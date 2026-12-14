@@ -194,6 +194,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
             file_paths = list(entries[0].options.get(CONF_FOUNDRY_FILES, []))
         connection.send_result(msg["id"], {CONF_FOUNDRIES: await hass.async_add_executor_job(get_all_foundries, hass, foundries, file_paths)})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_SET_FOUNDRY,
@@ -217,6 +218,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_DELETE_FOUNDRY,
@@ -242,6 +244,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_ADD_FOUNDRY_FILE,
@@ -272,6 +275,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_REMOVE_FOUNDRY_FILE,
@@ -298,6 +302,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_RELOAD_FOUNDRY_FILES,
@@ -309,6 +314,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_CHECK_FOUNDRY_FILES,
@@ -324,6 +330,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         result = await hass.async_add_executor_job(check_all_foundry_files, hass, file_paths)
         connection.send_result(msg["id"], result)
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_ADD_BROKER_FILE,
@@ -354,6 +361,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_REMOVE_BROKER_FILE,
@@ -380,6 +388,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_RELOAD_BROKER_FILES,
@@ -391,6 +400,7 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
         hass.bus.async_fire(EVENT_FOUNDRIES_UPDATED, {})
         connection.send_result(msg["id"], {})
 
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_CHECK_BROKER_FILES,

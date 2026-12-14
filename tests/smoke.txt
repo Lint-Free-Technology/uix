@@ -23,3 +23,4 @@ tests/test_more_info_context.py
 tests/test_panel_state.py
 tests/test_theme_fonts.py
 tests/test_webawesome_compatibility.py
+tests/test_websocket_authorization.py
