@@ -1,0 +1,8 @@
+uix_foundries:
+  uix-test-foundry-include:
+    forge:
+      mold: card
+    element:
+      type: tile
+      entity: light.bed_light
+      uix: !include uix/test_forge_style.yaml

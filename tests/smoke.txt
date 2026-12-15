@@ -23,3 +23,9 @@ tests/test_more_info_context.py
 tests/test_panel_state.py
 tests/test_theme_fonts.py
 tests/test_webawesome_compatibility.py
+tests/test_yaml_security.py
+tests/test_lock_backend.py
+tests/test_lock_access.py
+tests/test_locked_action.py
+tests/test_broker_lock_migration.py
+tests/test_lock_options.py

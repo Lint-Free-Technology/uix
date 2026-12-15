@@ -1,0 +1,40 @@
+id: security_non_admin_foundry
+description: "An admin can set up a Foundry for a non-admin user without granting write access"
+view_path: security-non-admin-foundry
+user: user
+
+setup:
+  - type: add_foundry
+    user: admin
+    name: uix-security-scenario-foundry
+    config:
+      forge:
+        mold: card
+      element:
+        type: tile
+        entity: light.bed_light
+
+card:
+  type: custom:uix-forge
+  foundry: uix-security-scenario-foundry
+
+interactions:
+  - type: websocket_request
+    command:
+      type: uix/set_foundry
+      name: uix-security-scenario-foundry
+      config:
+        value: unauthorized
+    expect:
+      success: false
+      error_code: unauthorized
+
+assertions:
+  - type: element_present
+    root: uix-forge
+    selector: hui-tile-card
+
+teardown:
+  - type: delete_foundry
+    user: admin
+    name: uix-security-scenario-foundry

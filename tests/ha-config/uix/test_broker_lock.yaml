@@ -30,9 +30,7 @@ uix_broker:
         icon_position:
           top: 0
           left: 0
-        locks:
-          - code: 1234
-            admins: true
+        secure_locks: test_pin
         style:
           "--uix-lock-opacity": 1
           "--uix-lock-icon-color": "white"

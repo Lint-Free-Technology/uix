@@ -21,7 +21,7 @@ The editor has five tabs.
 - [**Native**](#native) is the normal Home Assistant editor for the card or badge you chose.
 - [**Forge**](#forge) configures Forge itself, with its `mold` locked to the current context, `card` or `badge`.
 - [**Element**](#element) lets you add the templates Forge should change and choose whether each is enabled.
-- [**Foundry**](#foundry) selects a shared Foundry.
+- [**Foundry**](#foundry) selects a shared Foundry. See [YAML security](foundries.md#yaml-security) before using included files or protected values.
 - [**Export**](#export) provides YAML you can copy into a Foundry. The selected tab is the local editor state and is never saved.
 
 When a Foundry is selected, an information notice sits below these tabs and above the current panel to name the Foundry in use and direct you to the **Foundry** tab for its resolved configuration.
@@ -54,7 +54,7 @@ The Forge tab can switch between **Show visual editor** and **Show code editor**
 - **Macros** lists locally configured macro names. Its form edits the name, whether the macro returns a value, parameters (including optional scalar defaults), and template source. Numeric, boolean, and null parameter defaults are preserved. Macros imported from `custom_templates` stay in the Forge code editor so their import source is preserved. When a Foundry is selected, a second table shows resolved macro calls and their return status.
 - **Sparks**, where the top picker adds a registered Spark and each Spark has its own tab. Within it, a second picker offers that Spark's supported options and a source table for configured options. An option is edited as template/code source, an object or list YAML source, or an explicit `null` value. Newly added options show a dismissible notice explaining that they start as `null` and can become a template source or object mapping. Replacing an existing Spark source with an object mapping or `null` asks for confirmation first.
 
-Each Spark declares its supported option names, not typed form fields, so a template remains source rather than being coerced by a selector. The Forge code editor remains the YAML-object editor for complete Spark configurations, including removing Sparks or editing complete Spark source.
+Each Spark declares its supported option names, not typed form fields, so a template remains source rather than being coerced by a selector. The Forge code editor remains the YAML-object editor for complete Spark configurations, including removing Sparks or editing complete Spark source. Lock sparks support frontend and named secure locks; see [Lock spark](sparks/lock.md) for configuration and migration.
 
 Forge and UIX styling YAML editors retain the text you are typing, including comments and temporarily invalid YAML, instead of reformatting it after every keystroke. Invalid Forge, UIX styling, or Native YAML blocks Home Assistant's outer **Save** action until it is corrected.
 
@@ -1209,3 +1209,5 @@ image: https://demo.home-assistant.io/stub_config/floorplan.png
       entities:
         - entity: sun.sun
     ```
+
+Forge supports both frontend and secure locks through the [lock spark](./sparks/lock.md).

@@ -22,7 +22,9 @@
                     "broker_file_menu": "Manage Broker files",
                     "custom_sidebar_panel_menu": "Manage custom sidebar panels",
                     "performance_settings": "Performance settings",
-                    "experimental_settings": "Experimental settings"
+                    "experimental_settings": "Experimental settings",
+                    "lock_menu": "Manage UI secure locks",
+                    "lock_file_menu": "Manage secure lock files"
                 }
             },
             "foundry_menu": {
@@ -196,13 +198,73 @@
                 "data": {
                     "panel_id": "Custom sidebar panel"
                 }
+            },
+            "lock_menu": {
+                "title": "UI secure locks",
+                "description": "{locks_docs_link}\n\n**Configured UI secure locks:**\n{locks_list}",
+                "menu_options": {
+                    "add_lock": "Add a secure lock",
+                    "edit_lock": "Edit a secure lock",
+                    "delete_lock": "Delete a secure lock"
+                }
+            },
+            "add_lock": {
+                "title": "Add a UI secure lock",
+                "description": "Enter a unique secure lock ID and its configuration.",
+                "data": {
+                    "name": "Lock ID",
+                    "config": "Lock configuration"
+                }
+            },
+            "edit_lock": {
+                "title": "Edit a UI secure lock",
+                "data": {
+                    "name": "Lock to edit"
+                }
+            },
+            "edit_lock_config": {
+                "title": "Edit UI secure lock \"{name}\"",
+                "data": {
+                    "config": "Lock configuration"
+                }
+            },
+            "delete_lock": {
+                "title": "Delete a UI secure lock",
+                "data": {
+                    "name": "Lock to delete"
+                }
+            },
+            "lock_file_menu": {
+                "title": "Secure lock files",
+                "description": "{locks_docs_link}\n\n**Registered secure lock files:**\n{lock_files_list}",
+                "menu_options": {
+                    "register_lock_file": "Register a secure lock file",
+                    "deregister_lock_file": "Deregister a secure lock file",
+                    "reload_lock_files": "Reload secure lock files"
+                }
+            },
+            "register_lock_file": {
+                "title": "Register a secure lock file",
+                "description": "Enter the path to an existing YAML file containing a top-level `uix_locks` mapping. Paths may be absolute or relative to the Home Assistant configuration directory.",
+                "data": {
+                    "file_path": "File path"
+                }
+            },
+            "deregister_lock_file": {
+                "title": "Deregister a secure lock file",
+                "description": "The file itself is not deleted.",
+                "data": {
+                    "file_path": "File to deregister"
+                }
             }
         },
         "abort": {
             "no_foundries": "No UI foundries are configured yet. Add one first.",
             "no_foundry_files": "No foundry files are registered yet. Register one first.",
             "no_custom_sidebar_panels": "No custom sidebar panels are configured yet. Add one first.",
-            "no_broker_files": "No Broker files are registered yet. Register one first."
+            "no_broker_files": "No Broker files are registered yet. Register one first.",
+            "no_locks": "No UI secure locks are configured yet. Add one first.",
+            "no_lock_files": "No secure lock files are registered yet. Register one first."
         },
         "error": {
             "invalid_config": "The configuration must be a YAML mapping.",
@@ -219,7 +281,19 @@
             "broker_file_parse_error": "The Broker file could not be parsed as YAML. Check the file for syntax errors.",
             "broker_file_invalid_structure": "The Broker file must be a YAML mapping.",
             "broker_file_missing_key": "The Broker file must have a top-level 'uix_broker' key.",
-            "broker_file_invalid_config": "The 'uix_broker' key must be a YAML list of Broker interactions."
+            "broker_file_invalid_config": "The 'uix_broker' key must be a YAML list of Broker interactions.",
+            "invalid_lock_name": "Enter a non-empty lock ID that is not reserved.",
+            "lock_already_exists": "A UI lock with this ID already exists.",
+            "lock_file_already_added": "This lock file is already registered.",
+            "lock_file_not_found": "The lock file was not found.",
+            "lock_file_invalid": "The file must contain a valid top-level uix_locks mapping.",
+            "lock_file_public": "Choose a file outside www that is not registered as a Foundry or Broker file."
+        }
+    },
+    "issues": {
+        "yaml_secret_exposure": {
+            "title": "Remove secrets from UIX configuration",
+            "description": "UIX blocked a !secret reference in Foundry or Broker configuration because this configuration is sent to connected users. Move private lock codes to secure locks and remove other secrets from frontend configuration. Review whether the values may already have been exposed and consider changing sensitive credentials. See the documentation for migration guidance."
         }
     }
 }
