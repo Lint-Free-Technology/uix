@@ -1,3 +1,15 @@
+## [10.1.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0-beta.0) (2026-12-15)
+
+
+### ⭐ New Features
+
+* relative_time format context ([#786](https://github.com/Lint-Free-Technology/uix/issues/786)) ([a28b57d](https://github.com/Lint-Free-Technology/uix/commit/a28b57db746907d1a66acb0b5e6b3acd63f407ad))
+* **forge:** Alert spark for extensible alert cards and badges with configurable alert state(s), color, name and icon. Alert `active` template also supported. ([#787](https://github.com/Lint-Free-Technology/uix/issues/787)) ([335a7cd](https://github.com/Lint-Free-Technology/uix/commit/335a7cda7ac877487cb518bb0c1121797d815e1f)), closes [#776](https://github.com/Lint-Free-Technology/uix/issues/776)
+
+### 📔 Documentation
+
+* add security policy ([a4e5990](https://github.com/Lint-Free-Technology/uix/commit/a4e59904a26622a424fa37c27d5197dc11a174a5))
+
 ## [10.0.0](https://github.com/Lint-Free-Technology/uix/compare/v9.2.1...v10.0.0) (2026-12-15)
 
 
