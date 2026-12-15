@@ -91,6 +91,12 @@ class UixForgeAlert extends LitElement {
     :host { display: block; --ha-alert-pulse-duration: 1s; --ha-alert-pulse-opacity: 0.3; }
     .alert { position: relative; isolation: isolate; --tile-color: var(--ha-alert-color, var(--secondary-text-color)); --badge-color: var(--ha-alert-color, var(--secondary-text-color)); }
     ha-card.alert { overflow: hidden; height: 100%; }
+    ha-card:has(ha-tile-container[focused]) {
+      --shadow-default: var(--ha-card-box-shadow, 0 0 0 0 transparent);
+      --shadow-focus: 0 0 0 1px var(--tile-color);
+      border-color: var(--tile-color);
+      box-shadow: var(--shadow-default), var(--shadow-focus);
+    }
     ha-badge.alert { display: block; border-radius: var(--ha-badge-border-radius, calc(var(--ha-border-radius-lg) + 3px)); background: var(--ha-alert-badge-background, var(--ha-card-background, var(--card-background-color, white))); --ha-card-background: transparent; }
     .alert::before { position: absolute; inset: 0; border-radius: inherit; background: var(--ha-alert-color); content: ""; opacity: var(--ha-alert-pulse-opacity); pointer-events: none; z-index: -1; }
     .pulse::before { animation: uix-alert-pulse var(--ha-alert-pulse-duration) ease-in-out infinite alternate; }

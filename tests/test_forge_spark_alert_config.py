@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from playwright.sync_api import Page
@@ -9,8 +10,9 @@ from playwright.sync_api import Page
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_alert_config_update_renders_without_hass_update(page: Page) -> None:
-    source = subprocess.check_output(
+@lru_cache(maxsize=1)
+def _alert_source() -> str:
+    return subprocess.check_output(
         [
             "node",
             "-e",
@@ -27,6 +29,9 @@ def test_alert_config_update_renders_without_hass_update(page: Page) -> None:
         cwd=REPO_ROOT,
         text=True,
     )
+
+
+def test_alert_config_update_renders_without_hass_update(page: Page) -> None:
     result = page.evaluate(
         """async (source) => {
           const { UixForgeSparkAlert } = new Function(`${source}\nreturn AlertSparkTest;`)();
@@ -53,10 +58,42 @@ def test_alert_config_update_renders_without_hass_update(page: Page) -> None:
           alert.remove();
           return { before, after };
         }""",
-        source,
+        _alert_source(),
     )
 
     assert result == {
         "before": {"name": "Clear", "color": "var(--green-color)"},
         "after": {"name": "Alert", "color": "var(--red-color)"},
     }
+
+
+def test_alert_card_focus_treatment(page: Page) -> None:
+    result = page.evaluate(
+        """async (source) => {
+          new Function(`${source}\nreturn AlertSparkTest;`)();
+          const alert = document.createElement('uix-forge-alert');
+          alert.config = { active: true, alert_color: 'red', tap_action: { action: 'more-info' } };
+          alert.style.setProperty('--red-color', 'rgb(255, 0, 0)');
+          document.body.appendChild(alert);
+          await alert.updateComplete;
+          const card = alert.shadowRoot.querySelector('ha-card');
+          const tile = alert.shadowRoot.querySelector('ha-tile-container');
+          card.style.border = '1px solid transparent';
+          const before = getComputedStyle(card).boxShadow;
+          tile.setAttribute('focused', '');
+          const focused = {
+            shadow: getComputedStyle(card).boxShadow,
+            border: getComputedStyle(card).borderColor,
+          };
+          tile.removeAttribute('focused');
+          const after = getComputedStyle(card).boxShadow;
+          alert.remove();
+          return { before, focused, after };
+        }""",
+        _alert_source(),
+    )
+
+    assert result["before"] == "none"
+    assert "rgb(255, 0, 0) 0px 0px 0px 1px" in result["focused"]["shadow"]
+    assert result["focused"]["border"] == "rgb(255, 0, 0)"
+    assert result["after"] == "none"
