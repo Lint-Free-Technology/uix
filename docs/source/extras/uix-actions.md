@@ -100,9 +100,6 @@ tap_action:
 
 ## `toast` - show Home Assistant toast notification
 
-!!! info
-    `supportingText`, `action.keepOpen` and `action.icon` available in 9.1.0-beta.3
-
 Shows a Home Assistant toast notification.
 
 | config | setting | default | description |
