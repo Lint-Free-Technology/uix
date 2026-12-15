@@ -25,8 +25,6 @@ schema and the ``scenario_runner`` module for the full list of assertion types.
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
-
 from ha_testcontainer.visual.scenario_runner import (
     clear_scenario,
     goto_scenario,
@@ -56,9 +54,10 @@ _SCENARIO_MAP = {s["id"]: s for s in _ALL_SCENARIOS}
 def test_scenario(
     scenario_id: str,
     ha,
-    ha_page: Page,
+    ha_scenario_page,
     ha_url: str,
     ha_lovelace_url_path: str,
+    request: pytest.FixtureRequest,
 ) -> None:
     """Run a single UIX visual scenario defined in a YAML file.
 
@@ -68,6 +67,8 @@ def test_scenario(
     activates the named HA theme before navigation and resets it afterwards.
     """
     scenario = _SCENARIO_MAP[scenario_id]
+    if scenario_id in {"forge_spark_lock", "forge_spark_lock_badge", "broker_lock"}:
+        request.getfixturevalue("ha_lock_file")
     theme = scenario.get("theme")
 
     push_scenario(ha, ha_lovelace_url_path, scenario)
@@ -75,12 +76,15 @@ def test_scenario(
         set_theme(ha, theme)
 
     try:
-        run_interactions(ha_page, scenario, ha=ha, key="setup")
-        goto_scenario(ha_page, ha_url, ha_lovelace_url_path, scenario["view_path"])
-        run_interactions(ha_page, scenario, ha=ha)
-        run_assertions(ha_page, scenario)
+        with ha_scenario_page(scenario) as ha_page:
+            try:
+                run_interactions(ha_page, scenario, ha=ha, key="setup")
+                goto_scenario(ha_page, ha_url, ha_lovelace_url_path, scenario["view_path"])
+                run_interactions(ha_page, scenario, ha=ha)
+                run_assertions(ha_page, scenario)
+            finally:
+                run_interactions(ha_page, scenario, ha=ha, key="teardown")
     finally:
-        run_interactions(ha_page, scenario, ha=ha, key="teardown")
         if theme:
             reset_theme(ha)
         clear_scenario(ha, ha_lovelace_url_path)

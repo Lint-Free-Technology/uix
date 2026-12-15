@@ -217,7 +217,9 @@ export const ConnectionMixin = (SuperClass) => {
 
       window.addEventListener("config-refresh", () => {
         this.fetchFoundries();
-        this.reloadBrokerFiles();
+        // reload_broker_files is admin-only; non-admin refresh still updates
+        // foundries locally, and an admin reload propagates to all clients.
+        if (this.user?.is_admin) this.reloadBrokerFiles();
       });
 
       provideHass(this);

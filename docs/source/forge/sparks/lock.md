@@ -1,40 +1,92 @@
 ---
-description: Learn about the lock spark for UIX Forge — add interactive lock overlays to any element inside a UIX Forge element to protect it with a PIN, passphrase, or confirmation dialog.
-icon: material/lock
+title: Lock spark
+description: Apply a frontend or secure lock challenge to a Forge element.
 ---
 # :material-lock: Lock spark
 
-The `lock` spark overlays a lock icon on any element inside a [UIX Forge](../index.md) forged element. While locked, all pointer interactions with the underlying element, including its styled border, are blocked. The user unlocks it via a tap, hold, or double-tap, which can require a PIN code, a text passphrase, or a simple confirmation. After a configurable `duration` the overlay automatically re-locks.
+The `lock` spark overlays an element until the current user passes a PIN, passphrase, or confirmation challenge. The same secure lock definitions are used by the [Broker lock directive](../../broker/directives.md#lock) and [`locked_action`](../../extras/uix-actions.md#locked_action-require-a-code-or-confirmation-before-an-action).
 
-All dialogs for code/passphrase input, confirmation and feedback use native Home Assistant dialogs.
+!!! warning "Interface lock"
+    A lock is an interface guard, not authorization for a Home Assistant action. A user who can perform an action through another interface or API can bypass the overlay. Home Assistant permissions govern the underlying action.
 
----
+<a id="define-backend-locks"></a>
 
-!!! tip
-    All the full examples add `admins: true` to the lock config being used, as you will be an admin when testing. Otherwise it will look like the lock is not working.
+## Define secure locks
 
-## Basic usage
+Configure secure locks in the Home Assistant UI, in registered YAML files, or both. Secure lock definitions, including user names and codes, are kept on the backend and are not sent to clients. Frontend lock definitions are sent to the browser. Confirmation titles and text are sent to the current browser, so they must not contain secrets; UIX rejects `!secret` there.
 
-Basic examples includes admins in lock config considering that admins will be implementing lock spark. Remove `admins: true` if lock will be bypassed for admins.
+### UI secure locks
+
+Go to **Settings → Devices & Services → UI eXtension → Configure → Manage UI secure locks** to add, edit, or delete named secure locks. Enter each lock ID and its configuration as an object. To use a Home Assistant secret in a UI secure lock, quote the reference in the YAML editor, for example `code: "!secret household_lock_code"`.
+
+### Secure lock files
+
+Create a YAML file with a top-level `uix_locks` mapping, then use **Manage secure lock files → Register a secure lock file** to register its path. Paths may be absolute or relative to the Home Assistant configuration directory. Do not place a secure lock file in `www` or register a Foundry or Broker file as a secure lock file. `!secret` is supported for private values; other YAML tags, including `!include`, are not supported in secure lock files. UIX does not assume or create a default secure lock file.
+
+Registered files are read in order, with later files overriding earlier files for the same ID. UI secure locks take precedence over secure locks in files with the same ID. UIX checks registered files for changes when resolving a lock; after editing a file, use **Manage secure lock files → Reload secure lock files** or **Developer Tools → YAML → UIX Locks** to refresh existing overlays without restarting Home Assistant. The Developer Tools button also reports invalid or missing registered files.
 
 ```yaml
-type: custom:uix-forge
-forge:
-  mold: card
-  sparks:
-    - type: lock
-      locks:
-        - code: 1234
-          admins: true
-element:
-  type: tile
-  entity: light.bed_light
+uix_locks:
+  household:
+    code: !secret household_lock_code
+    admins: true
+    retry_delay: 2s
+    max_retries: 3
+    max_retries_delay: 30s
+  guest:
+    users: [Guest]
+    code: !secret guest_lock_code
 ```
 
-??? example "Basic usage animation"
-    ![Example output](../../assets/page-assets/forge/sparks/lock-basic.gif)
+Quote numeric codes in `secrets.yaml` to retain leading zeroes. UIX tells the browser whether the selected code contains only digits so Home Assistant can show the appropriate input. User names refer to Home Assistant display names. Each name in the referenced locks must resolve to exactly one Home Assistant user, including inactive and system users. A missing or ambiguous name blocks the lock for everyone, including administrators, even when `@allow` is configured. Update named entries if a user is renamed, and resolve duplicate display names in Home Assistant.
 
----
+A lock can set `users` to a list of names, `except` to names excluded from a general lock, and `admins: true` to include administrators. A general lock excludes administrators by default. `active: false` marks a matching inactive lock. `active` can also be a Home Assistant template returning a boolean. It runs on the backend and does not have access to frontend Forge `config`, element, or DOM variables. A lock can instead or additionally use `confirmation: true`, a confirmation string, or a mapping containing `title` and `text`.
+
+Confirmation strings, including `title` and `text`, can contain Home Assistant templates. UIX renders them when the confirmation opens, using the standard `user`, `browser`, `panel`, and `hash` template variables. For a Forge lock, `config` contains the Forge configuration and `config.element` contains the forged element configuration. For a Broker lock, `config` is the target element's configuration when available, otherwise the lock directive configuration; for `locked_action`, it is the action data. A template error prevents the challenge from completing.
+
+```yaml
+confirmation:
+  title: First Lock
+  text: "{{ entity_name(config.element.entity) }}"
+```
+
+### Secure lock definition options
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `code` or `pin` | — | PIN or passphrase; quote numeric values to preserve leading zeroes. |
+| `users` | — | Names explicitly matched by this lock. |
+| `except` | — | Names excluded from a general lock without a `users` list. |
+| `admins` | `false` | Include administrators in addition to other matching users. |
+| `active` | `true` | Boolean or backend template determining whether this entry is active. |
+| `confirmation` | — | `true`, a message, or a mapping with `title` and `text`. Confirmation text is visible to the browser. |
+| `retry_delay` | `0` | Delay between wrong attempts; UIX always applies at least one second. |
+| `max_retries` | — | Wrong attempts before the extended delay and failure action. |
+| `max_retries_delay` | `30s` | Delay after reaching `max_retries`. |
+| `retry_action` | — | Backend action run after each wrong code. |
+| `failed_action` | — | Backend action run when `max_retries` is reached. |
+
+## Use a lock
+
+```yaml
+forge:
+  sparks:
+    - type: lock
+      secure_locks: household
+```
+
+Use a list for multiple policies. The reserved `@allow` entry is an optional final fallback for users who have no matching lock:
+
+```yaml
+secure_locks:
+  - household
+  - guest
+  - "@allow"
+```
+
+UIX selects among matching active locks first. A lock explicitly naming the user is more specific than a general lock; ties use list order. If no active lock matches, a matching inactive entry permits access. If there is no inactive match, `@allow` permits access; otherwise administrators bypass and other users are blocked. A missing ID, duplicate ID, misplaced `@allow`, invalid configuration, or unavailable backend leaves the element locked.
+
+When someone tries to use a lock that cannot be resolved, UIX shows an error. Administrators are prompted to check the lock configuration and connection; other users are asked to contact their administrator. A normally blocked user does not receive a configuration error.
 
 ## Targeting specific elements with `for`
 
@@ -53,9 +105,7 @@ entities:
       sparks:
         - type: lock
           for: $ hui-generic-entity-row
-          locks:
-            - code: 1234
-              admins: true
+          secure_locks: household
     element:
       entity: light.bed_light
 ```
@@ -81,9 +131,7 @@ forge:
       icon_position:
         top: -10px
         left: 24px
-      locks:
-        - code: 1234
-          admins: true
+      secure_locks: household
 element:
   type: entity
   entity: sensor.backup_next_scheduled_automatic_backup
@@ -91,297 +139,47 @@ element:
 
 ---
 
-## Lock-matching logic
+## Frontend locks
 
-`locks` is an ordered list. The **first matching entry** determines what the current user must do to unlock. An entry matches according to these rules:
-
-| Configuration | Who it matches |
-| --- | --- |
-| `users` list present | Users whose name is in the list. If `admins: true`, also admins. |
-| No `users` list | All non-admin users not in the `except` list. |
-| No `users` list + `admins: true` | **All users** (admin and non-admin) not in the `except` list. |
-
-`admins` is an **additive** flag. On a no-`users`-list entry it *extends* the default scope (all non-admins) to also include admins, making the entry match everyone. Admins are **excluded by default** from every entry that does not explicitly set `admins: true` or list them in `users`.
-
-When an entry has `active: false`, further locks are searched for a matched lock that is `active: true`. If no locks are `active: true` the first lock which matches the user with `active: false` is matched as an inactive lock, with matched users of the inactive lock **not locked** (the overlay is hidden for them).  
-
-When no entry matches at all, including `active: false`:
-
-- `permissive: true` → element is accessible for everyone (no overlay shown).
-- `permissive: false` (default) → **admins auto-bypass** (no overlay); non-admins are permanently blocked with no unlock path.
-
----
-
-## Configuration reference
-
-### Top-level keys
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `type` | string | — | Must be `lock`. |
-| `for` | string | `element` | UIX selector for the element to overlay. When the UIX Forge element is using [Blank card config](../forge.md#blank-card-config), the default is `uix-forge-blank-card $ div.content`. Otherwise, the default of `element` refers to the root of the forged element. |
-| `action` | string | `tap` | Gesture that triggers the unlock flow. One of `tap`, `hold`, `double_tap`. |
-| `duration` | number or string | `3000` | How long before the overlay re-locks after a successful unlock. Numbers are milliseconds; strings use human-readable units (e.g. `"5s"`, `"1m"`, `"500ms"`). |
-| `icon_locked` | string | `mdi:lock-outline` | MDI icon shown when locked. |
-| `icon_unlocked` | string | — | MDI icon shown when unlocked. When not set, the lock icon fades out instead of being replaced. |
-| `icon_locked_color` | string | `--error-color` | CSS color for the locked icon. |
-| `icon_unlocked_color` | string | `--success-color` | CSS color for the unlocked icon (only used when `icon_unlocked` is set). |
-| `icon_position` | object | when forge mold is row default is `{top: 6, left: 30}`; when target is `ha-tile-icon` `{top: 3, left: 3}`; when target is `hui-badge` `{left: 24}` | Pixel offsets for the icon inside the overlay. Accepts any combination of `top`, `bottom` (exclusive pair) and `left`, `right` (exclusive pair). Numbers are treated as pixels; strings accept any CSS value. |
-| `icon_size` | number or string | `12px` for `ha-tile-icon` targets, `24px` otherwise | Size of the lock icon. Numbers are treated as pixels (e.g. `18` → `18px`); strings are passed through as-is (e.g. `"1.5rem"`). The CSS variable `--uix-lock-icon-size` takes precedence over this setting when set via UIX Styling or in a theme. |
-| `permissive` | boolean | `false` | When `true`, elements are accessible if no lock entry matches the current user. |
-| `entity` | string | — | Entity ID used when `unlocked_action` is a plain HA action. |
-| `unlocked_action` | object | — | Action to execute immediately after a successful unlock. |
-| `locks` | list | `[]` | Ordered list of lock entries (see below). |
-| `code_dialog` | object | — | Options forwarded to the code/passphrase dialog (see below). |
-
-### `code_dialog`
-
-Controls the appearance of the PIN / passphrase entry dialog shown when a lock entry requires a code. For the number dialog, title will be prominent, and submit text will show as a tooltip when the tick is hovered over. For the passphrase dialog all options will show prominently.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | string | HA default | Dialog title. When omitted Home Assistant's built-in default title is used. |
-| `submit_text` | string | HA default | Label for the confirm/submit button. When omitted Home Assistant's built-in default label is used. |
-| `cancel_text` | string | HA default | Label for the cancel button. When omitted Home Assistant's built-in default label is used. |
-
-### `unlocked_action`
-
-| Value | Effect |
-| --- | --- |
-| `action: element_tap` | Fires the target element's `tap_action`. |
-| `action: element_hold` | Fires the target element's `hold_action`. |
-| `action: element_double_tap` | Fires the target element's `double_tap_action`. |
-| Any HA action object | Dispatches that action against `entity` (e.g. `action: toggle`). |
-
-### Lock entry keys
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `active` | boolean | `true` | Set to `false` to explicitly unlock for matched users (no overlay). |
-| `code` | string or number | — | Code to enter. Numeric values display the HA numpad; text values display a password field. |
-| `pin` | string or number | — | Alias for `code`. |
-| `confirmation` | string or boolean | — | Confirmation prompt. Pass `true` for HA's default localised text, or a custom string. |
-| `users` | list of strings | — | Usernames this entry applies to. |
-| `admins` | boolean | `false` | **Additive flag.** On a no-`users`-list entry, setting `admins: true` extends the entry to cover **all users** (admin and non-admin). On a `users`-list entry, it additionally covers admins. Admins are excluded from every entry where this is `false` or unset. |
-| `except` | list of strings | — | Users exempt from this entry (only used when no `users` list). |
-| `retry_delay` | number or string | — | How long to wait between code attempts after a wrong entry. Numbers are milliseconds; strings use human-readable units (e.g. `"10s"`). |
-| `max_retries` | number | — | Maximum consecutive wrong attempts before the extended delay kicks in. |
-| `max_retries_delay` | number or string | `30000` | How long to lock out after `max_retries` wrong attempts. Numbers are milliseconds; strings use human-readable units (e.g. `"30s"`, `"5m"`). |
-| `retry_action` | object | — | Home Assistant action to run after every wrong code entry. |
-| `failed_action` | object | — | Home Assistant action to run when a wrong entry reaches `max_retries`. |
-
-### Retry actions
-
-!!! info
-    Retry actions available in 9.2.0-beta.1
-
-Set `retry_action` to run an action after every wrong code entry, and `failed_action` to run an action when the configured `max_retries` threshold is reached. These are ordinary Home Assistant action objects, so they work for users who are not administrators. On the final wrong attempt UIX runs both actions: `retry_action` first, then `failed_action`.
+Use `locks` for the original frontend lock definitions. They are checked in the browser and remain supported. The configuration and codes are available to users who receive it, so use secure locks when the code must stay private. Do not configure both `locks` and `secure_locks` on the same lock; doing so fails closed.
 
 ```yaml
-locks:
-  - code: 1234
-    admins: true
+forge:
+  sparks:
+    - type: lock
+      locks:
+        - code: "1234"
+          admins: true
+      permissive: true
+```
+
+Frontend locks select the first matching active entry, or the first matching inactive entry if none are active. Without a match, `permissive: true` allows access; administrators also bypass by default. Frontend retry counts and delays are local to the browser, and retry and failed actions run as frontend Home Assistant actions. Secure locks use `secure_locks` and `"@allow"`, with retry state and actions on the backend.
+
+When neither `locks` nor `secure_locks` is specified, the frontend uses an empty lock list. Administrators can access the element, and other users are blocked unless `permissive: true` is set. A blocked YAML tag in a frontend `code` or `pin` makes the lock invalid, so replace that reference with a supported value or move the lock to `secure_locks`.
+
+If you tested an earlier prerelease using `backend_locks`, rename that key to `secure_locks`. The former key is invalid and leaves the lock closed.
+
+## Retry actions
+
+`retry_delay` and `max_retries_delay` accept milliseconds as numbers or strings such as `2s` and `1m`; `max_retries` sets the wrong-attempt threshold. UIX applies at least a one-second delay between incorrect attempts. Retry state is shared across clients for each Home Assistant user and lock while Home Assistant is running; it resets when Home Assistant restarts.
+
+`retry_action` runs after a wrong code, and `failed_action` also runs when `max_retries` is reached. These are Home Assistant script action mappings, executed on the backend with the authenticated user's context. Native Home Assistant templates can access `user.id`, `user.name`, `user.is_admin`, `retry` and `browser_id`. The browser ID is client-provided and must not be used as an authorization decision.
+
+```yaml
+uix_locks:
+  household:
+    code: !secret household_lock_code
     max_retries: 3
     failed_action:
-      action: perform-action
-      perform_action: script.notify_uix_lock_attempt
+      action: persistent_notification.create
       data:
-        user: "$uix.user"
-        retry: "$uix.retry"
-        browser_id: "$uix.browser_id"
+        title: UIX lock attempt
+        message: "{{ user.name }} entered an incorrect code {{ retry }} times."
 ```
 
-Lock-action `data` supports the explicit [UIX action data substitutions](../../extras/uix-actions.md#action-data-substitutions), including the current user, retry count, and Browser Mod browser ID. These are exact `$uix.*` values, not `{{ }}` templates.
+## Spark options
 
-```yaml
-script:
-  notify_uix_lock_attempt:
-    alias: Notify about a UIX lock attempt
-    fields:
-      user:
-        required: true
-      retry:
-        required: true
-      browser_id:
-        required: false
-    sequence:
-      - action: notify.mobile_app_your_phone
-        data:
-          title: UIX lock attempt
-          message: >-
-            {{ user }} entered an incorrect code (attempt {{ retry }}) from {{ browser_id or "an unknown browser" }}.
-```
-
-Define the script in Home Assistant and replace `mobile_app_your_phone` with your mobile app's notify action. The script's `{{ }}` expressions are native Home Assistant templates; UIX only resolves the `$uix.*` fields in the lock action.
-
-Use the same action under `retry_action` when every wrong entry should send a notification rather than only the entry that reaches `max_retries`.
-
----
-
-## Examples
-
-### Same PIN for everyone (including admins)
-
-`admins: true` extends the entry to cover everyone — a single entry is sufficient:
-
-```yaml
-locks:
-  - code: 1234
-    admins: true   # applies to all users (non-admins by default + admins because admins: true)
-```
-
-### No lock for admins (default) and a specific user
-
-Admins bypass any entry that does not have `admins: true` or list them in `users`. Here
-user1 is explicitly unlocked, and all other non-admin users must enter a PIN:
-
-```yaml
-locks:
-  - active: false
-    users:
-      - user1
-  - code: 1234      # non-admins only (admins are excluded by default)
-```
-
-### Confirmation for everyone including admins
-
-```yaml
-locks:
-  - admins: true
-    confirmation: true
-```
-
-### PIN for everyone, no lock for named users
-
-```yaml
-permissive: false
-locks:
-  - active: false
-    users:
-      - trusted_user
-  - code: 1234
-    admins: true   # apply to everyone (including admins)
-```
-
-### Different PINs per user group, admins bypass
-
-Because `admins: true` on a no-`users`-list entry matches *everyone*, you cannot create an
-admin-specific entry using that approach alone. To give admins their own PIN, list them
-explicitly in the `users` key:
-
-```yaml
-locks:
-  - users:
-      - admin_user
-    code: 9876     # admin_user gets this PIN
-  - users:
-      - jim
-      - alison
-    code: 1234
-  - users:
-      - john
-      - jane
-    code: 4567
-```
-
-### Locked for specific users only (`permissive: true`)
-
-```yaml
-permissive: true
-locks:
-  - users:
-      - jim
-      - alison
-    code: 1234
-```
-
-### Tile card: execute hold_action on unlock
-
-```yaml
-type: custom:uix-forge
-forge:
-  mold: card
-  sparks:
-    - type: lock
-      unlocked_action:
-        action: element_hold
-      locks:
-        - code: 1234
-          admins: true
-element:
-  type: tile
-  entity: light.bed_light
-  hold_action:
-    action: toggle
-```
-
-### Tile card: toggle entity directly on unlock
-
-```yaml
-type: custom:uix-forge
-forge:
-  mold: card
-  sparks:
-    - type: lock
-      entity: light.bed_light
-      unlocked_action:
-        action: toggle
-      locks:
-        - code: 1234
-          admins: true
-element:
-  type: tile
-  entity: light.bed_light
-```
-
----
-
-### Tile card: lock the tile icon only
-
-Use `for` to target `ha-tile-icon` directly — only the icon area is locked, leaving the rest of the tile interactive. The lock icon defaults to `12px`, position `top: 3px`, `left: 3px` and `--uix-lock-icon-padding: 2px` in this context to mimic a tile icon badge on the left of the tile icon.
-
-```yaml
-type: custom:uix-forge
-forge:
-  mold: card
-  sparks:
-    - type: lock
-      for: hui-tile-card $ ha-tile-icon
-      locks:
-        - code: 1234
-          admins: true
-element:
-  type: tile
-  entity: light.bed_light
-  tap_action:
-    action: toggle
-```
-
----
-
-### Custom code dialog labels
-
-Use `code_dialog` to override the title and button labels shown in the PIN / passphrase entry dialog:
-
-```yaml
-type: custom:uix-forge
-forge:
-  mold: card
-  sparks:
-    - type: lock
-      code_dialog:
-        title: 'Enter Pin:'
-        submit_text: 'Unlock'
-        cancel_text: 'Cancel'
-      locks:
-        - code: 1234
-          admins: true
-element:
-  type: tile
-  entity: light.bed_light
-```
-
----
+Use `for` to select the element to overlay. `action` chooses `tap`, `hold`, or `double_tap`; `duration` is the unlocked interval, defaulting to 3000 milliseconds. `code_dialog` accepts `title`, `submit_text`, and `cancel_text`. `icon_locked`, `icon_unlocked`, `icon_locked_color`, `icon_unlocked_color`, `icon_position`, and `icon_size` control the icon. `unlocked_action` can run a normal Home Assistant action against `entity`, or use `element_tap`, `element_hold`, or `element_double_tap` to dispatch the corresponding action of the forged element.
 
 ## Customizing the overlay appearance
 
@@ -431,10 +229,7 @@ entities:
           for: $ hui-generic-entity-row
           duration: 5s
           icon_unlocked: mdi:lock-open-variant-outline
-          permissive: true
-          locks:
-            - code: 1234
-              admins: true
+          secure_locks: household
       uix:
         style: |
           :host {
@@ -463,9 +258,7 @@ forge:
       for: hui-tile-card $ ha-tile-icon
       icon_unlocked: mdi:lock-open-outline
       duration: 5s
-      locks:
-        - code: 1234
-          admins: true
+      secure_locks: household
   uix:
     style: |
       :host {
@@ -483,18 +276,3 @@ element:
     ![Example output](../../assets/page-assets/forge/sparks/lock-styling-tile-badge.gif)
 
 ---
-
-## Templates
-
-Like all spark config, `locks` entries are processed as Jinja2 templates, so you can make `active` conditional:
-
-```yaml
-- type: lock
-  locks:
-    - active: "{{ is_state('input_boolean.lock_enabled', 'on') }}"
-      code: 1234
-      admins: true
-```
-
-!!! tip
-    Use the [`uix_forge_path()`](../../concepts/dom.md#uix_forge_path0-forge-helper) helper in your browser DevTools console to find the right `for` selector for any element you want to lock.

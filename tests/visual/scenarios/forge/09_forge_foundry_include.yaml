@@ -1,5 +1,5 @@
 id: forge_foundry_include
-description: "UIX Forge foundry resolves !include string values at serve time"
+description: "UIX Forge file foundry resolves a nested YAML include"
 view_path: forge-foundry-include
 
 setup:
@@ -10,15 +10,8 @@ setup:
       entity_id: light.bed_light
       brightness: 181
       color_temp_kelvin: 2631
-  - type: add_foundry
-    name: uix-test-foundry-include
-    config:
-      forge:
-        mold: card
-      element:
-        type: tile
-        entity: "light.bed_light"
-        uix: "!include uix/test_forge_style.yaml"
+  - type: add_foundry_file
+    file_path: uix_test_foundry_include.yaml
 
 card:
   type: custom:uix-forge
@@ -46,5 +39,5 @@ assertions:
     threshold: 0.02
 
 teardown:
-  - type: delete_foundry
-    name: uix-test-foundry-include
+  - type: remove_foundry_file
+    file_path: uix_test_foundry_include.yaml
