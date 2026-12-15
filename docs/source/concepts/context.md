@@ -15,6 +15,9 @@ Contexts apply below their host, so a view context reaches its cards and rows. A
 
 ## Relative-time context
 
+!!! info
+    Relative-time context available in 10.1.0-beta.0
+
 `relative_time` rules change the style requested for Home Assistant relative timestamps. For example, this view context changes the default long style to short for timestamp displays in its cards, rows, and badges:
 
 ```yaml
