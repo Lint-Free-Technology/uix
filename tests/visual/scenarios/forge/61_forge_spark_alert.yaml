@@ -1,0 +1,143 @@
+id: forge_spark_alert
+description: "Forge Alert spark card and badge for custom entity states"
+view_path: forge-spark-alert
+
+setup:
+  - type: ha_service
+    domain: input_number
+    service: set_value
+    data:
+      entity_id: input_number.test_number
+      value: 1
+  - type: ha_service
+    domain: input_boolean
+    service: turn_on
+    data:
+      entity_id: input_boolean.test_boolean
+
+dashboard:
+  views:
+    - path: forge-spark-alert
+      type: sections
+      title: Alert spark
+      badges:
+        - type: custom:uix-forge
+          forge:
+            mold: badge
+            sparks:
+              - type: alert
+                active: "{{ is_state('input_boolean.test_boolean', 'on') }}"
+                alert_color: orange
+                clear_color: green
+                clear_name: Badge clear
+                alert_name: Badge alert
+                clear_icon: mdi:check-circle
+                alert_icon: mdi:alert-circle
+      sections:
+        - type: grid
+          cards:
+            - type: custom:uix-forge
+              entity: input_number.test_number
+              forge:
+                mold: card
+                sparks:
+                  - type: alert
+                    entity: |
+                      {{ config.entity }}
+                    active: |
+                      {{ states(config.entity) | int(0) == 1 }}
+                    alert_color: red
+                    clear_color: green
+                    pulse: true
+                    name: Card clear
+                    alert_name: Card alert
+                    icon: mdi:thermometer
+                    alert_icon: mdi:thermometer-alert
+
+interactions:
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert.pulse[style*='--red-color'] ha-tile-container ha-tile-icon ha-state-icon"
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert ha-tile-container ha-tile-info span[slot='primary']"
+  - type: element_present
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: "ha-badge.alert[style*='--orange-color'] ha-icon[slot='icon']"
+  - type: text_equals
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-tile-info span[slot='primary']"
+    expected: Card alert
+  - type: object_property_text_equals
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: ha-state-icon
+    property: icon
+    expected: mdi:thermometer-alert
+  - type: object_property_text_equals
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: ha-icon
+    property: icon
+    expected: mdi:alert-circle
+  - type: ha_service
+    domain: input_number
+    service: set_value
+    data:
+      entity_id: input_number.test_number
+      value: 2
+  - type: ha_service
+    domain: input_boolean
+    service: turn_off
+    data:
+      entity_id: input_boolean.test_boolean
+  - type: wait
+    ms: 1000
+
+assertions:
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert:not(.pulse)[style*='--green-color']"
+  - type: text_equals
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-tile-info span[slot='primary']"
+    expected: Card clear
+  - type: object_property_text_equals
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: ha-state-icon
+    property: icon
+    expected: mdi:thermometer
+  - type: element_present
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: "ha-badge.alert[style*='--green-color'] ha-icon[slot='icon']"
+  - type: object_property_text_equals
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: ha-icon
+    property: icon
+    expected: mdi:check-circle
+  - type: text_equals
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: ha-badge.alert
+    expected: Badge clear
