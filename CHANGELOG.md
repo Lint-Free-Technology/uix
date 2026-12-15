@@ -1,3 +1,19 @@
+## [10.0.0](https://github.com/Lint-Free-Technology/uix/compare/v9.2.1...v10.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* Foundry and Broker configuration sent to clients no longer resolves secret and environment tags. Move private lock codes to secure locks and update include paths to stay within the registered file directory.
+
+### ⭐ New Features
+
+* secure UIX YAML handling and add secure locks ([460e403](https://github.com/Lint-Free-Technology/uix/commit/460e4038c3f2f646a26498a6c6cc2f0c7d8e2994))
+
+### 🐞 Bug Fixes
+
+* **security:** limit client-supplied log messages ([de01134](https://github.com/Lint-Free-Technology/uix/commit/de01134a0b9901b924c79a7ed5f3b7b25715771c))
+* **security:** restrict UIX configuration management to administrators ([9cc80e9](https://github.com/Lint-Free-Technology/uix/commit/9cc80e93dd74ea801e9aa6ee5f09e2f510faa8f7))
+
 ### [9.2.1](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0...v9.2.1) (2026-12-10)
 
 
