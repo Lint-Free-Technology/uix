@@ -78,7 +78,8 @@ def test_alert_card_focus_treatment(page: Page) -> None:
           await alert.updateComplete;
           const card = alert.shadowRoot.querySelector('ha-card');
           const tile = alert.shadowRoot.querySelector('ha-tile-container');
-          card.style.border = '1px solid transparent';
+          card.style.borderWidth = '1px';
+          card.style.borderStyle = 'solid';
           const before = getComputedStyle(card).boxShadow;
           tile.setAttribute('focused', '');
           const focused = {
