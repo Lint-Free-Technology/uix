@@ -23,7 +23,13 @@ def _context_script() -> str:
                 contents: `
                   import { LitElement, html } from 'lit';
                   import { ContextConsumer, ContextProvider, createContext } from '@lit/context';
-                  import { applyThemeContext, disconnectThemeContext, reconnectThemeContext, inspectUixContext } from './src/context/uix-context';
+                  import { applyDirectContext, applyThemeContext, disconnectThemeContext, reconnectThemeContext, inspectUixContext } from './src/context/uix-context';
+                  class TimestampDisplay extends HTMLElement {
+                    get _format() { return this.format || 'relative'; }
+                    _startInterval() { this.renderedFormat = this._format; }
+                    requestUpdate() { this.renderedFormat = this._format; }
+                  }
+                  customElements.define('hui-timestamp-display', TimestampDisplay);
                   class Dialog extends LitElement {
                     get entry() { return this._entry; }
                     set entry(value) { this._entry = value; this.requestUpdate(); }
@@ -53,6 +59,7 @@ def _context_script() -> str:
                   customElements.define('test-dialog', Dialog);
                   customElements.define('test-uix', TestUix);
                   window.applyThemeContext = applyThemeContext;
+                  window.applyDirectContext = applyDirectContext;
                   window.inspectUixContext = inspectUixContext;
                   window.ContextProvider = ContextProvider;
                   window.formattersContext = createContext('hassFormatters');
@@ -80,6 +87,91 @@ def _context_script() -> str:
 def _load_context(page: Page) -> None:
     page.set_content("<!doctype html><html><body></body></html>")
     page.add_script_tag(content=_context_script())
+
+
+def test_relative_time_context_matches_inherited_and_explicit_styles(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          await customElements.whenDefined('hui-timestamp-display');
+          await Promise.resolve();
+          const host = document.createElement('ha-more-info-info');
+          host.hass = {};
+          document.body.append(host);
+          await host.updateComplete;
+          const node = document.createElement('uix-node');
+          host.shadowRoot.append(node);
+          const inner = document.createElement('div');
+          host.shadowRoot.append(inner);
+          const display = document.createElement('hui-timestamp-display');
+          inner.append(display);
+          const rules = (...entries) => ({relative_time: {rules: entries.map(([request, use]) => ({when: {request}, use}))}});
+          window.contextBindings = [{anchor: '&ha-more-info-info', ...rules(['default', 'short'])}];
+          await window.applyThemeContext(host, node);
+          const results = [display._format, display.renderedFormat];
+          display.format = {type: 'relative', style: 'long'};
+          results.push(display._format);
+          window.applyDirectContext(inner, rules(['long', 'short']), 'card');
+          results.push(display._format, display.renderedFormat);
+          display.format = 'relative';
+          results.push(display._format);
+          display.format = {type: 'datetime', style: 'long'};
+          results.push(display._format);
+          display.format = 'relative';
+          display.dateOnly = true;
+          results.push(display._format);
+          display.dateOnly = false;
+          window.applyDirectContext(inner, undefined, 'card');
+          window.contextBindings = [];
+          await window.applyThemeContext(host, node);
+          results.push(display._format, display.renderedFormat);
+          return results;
+        }"""
+    )
+    assert result == [
+        {"type": "relative", "style": "short"},
+        {"type": "relative", "style": "short"},
+        {"type": "relative", "style": "long"},
+        {"type": "relative", "style": "short"},
+        {"type": "relative", "style": "short"},
+        {"type": "relative", "style": "short"},
+        {"type": "datetime", "style": "long"},
+        "relative",
+        "relative",
+        "relative",
+    ]
+
+
+def test_context_inspection_follows_slotted_relative_time(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          await customElements.whenDefined('hui-timestamp-display');
+          await Promise.resolve();
+          const host = document.createElement('div');
+          const shadow = host.attachShadow({mode: 'open'});
+          const scope = document.createElement('div');
+          scope.append(document.createElement('slot'));
+          shadow.append(scope);
+          const display = document.createElement('hui-timestamp-display');
+          host.append(display);
+          document.body.append(host);
+          window.applyDirectContext(scope, {
+            relative_time: {rules: [{when: {request: 'default'}, use: 'short'}]}
+          }, 'card');
+          return {
+            format: display._format,
+            scopes: window.inspectUixContext(display).scopes.map(entry => ({
+              isScope: entry.host === scope,
+              rules: entry.effective.relative_time,
+            })),
+          };
+        }"""
+    )
+    assert result == {
+        "format": {"type": "relative", "style": "short"},
+        "scopes": [{"isScope": True, "rules": [{"request": "default", "use": "short"}]}],
+    }
 
 
 def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> None:

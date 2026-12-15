@@ -76,10 +76,12 @@ export class UixForgeSparkHomeSummary extends UixForgeSparkBase {
   }
 
   private _entitySparkIds(key: "include" | "exclude"): string[] {
-    return this._entries(key).flatMap((entry) => {
+    const ids: string[] = [];
+    for (const entry of this._entries(key)) {
       const id = this._entitySparkId(entry);
-      return id === undefined ? [] : [id];
-    });
+      if (id !== undefined) ids.push(id);
+    }
+    return ids;
   }
 
   private _hasInlineSelectors(): boolean {
