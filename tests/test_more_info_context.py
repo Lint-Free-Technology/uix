@@ -142,6 +142,38 @@ def test_relative_time_context_matches_inherited_and_explicit_styles(page: Page)
     ]
 
 
+def test_context_inspection_follows_slotted_relative_time(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          await customElements.whenDefined('hui-timestamp-display');
+          await Promise.resolve();
+          const host = document.createElement('div');
+          const shadow = host.attachShadow({mode: 'open'});
+          const scope = document.createElement('div');
+          scope.append(document.createElement('slot'));
+          shadow.append(scope);
+          const display = document.createElement('hui-timestamp-display');
+          host.append(display);
+          document.body.append(host);
+          window.applyDirectContext(scope, {
+            relative_time: {rules: [{when: {request: 'default'}, use: 'short'}]}
+          }, 'card');
+          return {
+            format: display._format,
+            scopes: window.inspectUixContext(display).scopes.map(entry => ({
+              isScope: entry.host === scope,
+              rules: entry.effective.relative_time,
+            })),
+          };
+        }"""
+    )
+    assert result == {
+        "format": {"type": "relative", "style": "short"},
+        "scopes": [{"isScope": True, "rules": [{"request": "default", "use": "short"}]}],
+    }
+
+
 def test_more_info_context_reaches_formatters_and_replaced_info(page: Page) -> None:
     _load_context(page)
     page.evaluate(

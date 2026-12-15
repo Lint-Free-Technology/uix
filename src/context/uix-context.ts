@@ -597,7 +597,7 @@ function contextScopeEntries(element: Element): ContextScopeEntry[] {
     visited.add(candidate);
     const scope = contextScopes.get(candidate as HTMLElement);
     if (scope) entries.unshift({ host: candidate as HTMLElement, scope });
-    candidate = composedParent(candidate);
+    candidate = candidate.assignedSlot ?? composedParent(candidate);
   }
   return entries;
 }
