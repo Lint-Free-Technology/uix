@@ -10,6 +10,7 @@ The `alert` spark creates an alert card or badge using Home Assistant's tile or 
 ```yaml
 type: custom:uix-forge
 forge:
+  mold: card
   sparks:
     - type: alert
       entity: update.router
@@ -21,6 +22,8 @@ forge:
 ```
 
 For a badge, use `type: custom:uix-forge` in the dashboard's `badges` list, add `mold: badge` under `forge`, and use the same `forge.sparks` configuration with no `element`. The spark replaces the blank element's presentation, so use one Alert spark per blank card or badge.
+
+Other Sparks can still use the blank element's default target. Their content appears in the blank wrapper alongside the alert, as a separate card or badge container.
 
 ## Configuration
 

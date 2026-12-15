@@ -114,6 +114,14 @@ export class UixForgeSparkAlert extends UixForgeSparkBase {
   updated(_changedProperties: PropertyValues): void { this._attach(this._beginUpdate()); }
   disconnectedCallback(): void { this._cancelPending(); this._callGeneration++; this._remove(); }
 
+  configUpdated(config: Record<string, any>): void {
+    super.configUpdated(config);
+    if (this._element) {
+      this._element.config = config;
+      this._element.requestUpdate();
+    }
+  }
+
   private _remove(): void {
     this._element?.remove();
     this._style?.remove();
@@ -142,7 +150,12 @@ export class UixForgeSparkAlert extends UixForgeSparkBase {
       this._element = document.createElement("uix-forge-alert") as UixForgeAlert;
       wrapper.parentNode?.insertBefore(this._element, wrapper.nextSibling);
       this._style = document.createElement("style");
-      this._style.textContent = `${badge ? "ha-badge" : "ha-card"} { display: none; }`;
+      const wrapperTag = badge ? "ha-badge" : "ha-card";
+      // Keep the blank wrapper available when other Sparks add content to it.
+      this._style.textContent = `
+        ${wrapperTag}:not(:has(> :not(.content), > .content:not(:empty))) { display: none; }
+        ${wrapperTag} > .content:empty { display: none; }
+      `;
       root.appendChild(this._style);
     }
     this._element.badge = badge;

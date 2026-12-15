@@ -59,22 +59,22 @@ interactions:
     root:
       - uix-forge-blank-card
       - uix-forge-alert
-    selector: "ha-card.alert.pulse[style*='--red-color'] ha-tile-container ha-tile-icon ha-state-icon"
+    selector: "ha-card.alert.pulse[style*=--red-color] ha-tile-container ha-tile-icon ha-state-icon"
   - type: element_present
     root:
       - uix-forge-blank-card
       - uix-forge-alert
-    selector: "ha-card.alert ha-tile-container ha-tile-info span[slot='primary']"
+    selector: "ha-card.alert ha-tile-container ha-tile-info span[slot=primary]"
   - type: element_present
     root:
       - uix-forge-blank-badge
       - uix-forge-alert
-    selector: "ha-badge.alert[style*='--orange-color'] ha-icon[slot='icon']"
+    selector: "ha-badge.alert[style*=--orange-color] ha-icon[slot=icon]"
   - type: text_equals
     root:
       - uix-forge-blank-card
       - uix-forge-alert
-    selector: "ha-tile-info span[slot='primary']"
+    selector: "ha-tile-info span[slot=primary]"
     expected: Card alert
   - type: object_property_text_equals
     root:
@@ -109,12 +109,12 @@ assertions:
     root:
       - uix-forge-blank-card
       - uix-forge-alert
-    selector: "ha-card.alert:not(.pulse)[style*='--green-color']"
+    selector: "ha-card.alert:not(.pulse)[style*=--green-color]"
   - type: text_equals
     root:
       - uix-forge-blank-card
       - uix-forge-alert
-    selector: "ha-tile-info span[slot='primary']"
+    selector: "ha-tile-info span[slot=primary]"
     expected: Card clear
   - type: object_property_text_equals
     root:
@@ -127,7 +127,7 @@ assertions:
     root:
       - uix-forge-blank-badge
       - uix-forge-alert
-    selector: "ha-badge.alert[style*='--green-color'] ha-icon[slot='icon']"
+    selector: "ha-badge.alert[style*=--green-color] ha-icon[slot=icon]"
   - type: object_property_text_equals
     root:
       - uix-forge-blank-badge
