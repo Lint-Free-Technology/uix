@@ -5,6 +5,9 @@ icon: material/alert-circle-outline
 
 # :material-alert-circle-outline: Alert spark
 
+!!! info
+    Alert spark available in 10.1.0-beta.0
+
 The `alert` spark creates an alert card or badge using Home Assistant's tile or badge components. Use it with a Forge blank card or blank badge. It supports entities from any domain, configurable alert states, names, icons, colors, actions, and an optional pulse. An alert can also use an `active` condition without an entity.
 
 ```yaml
