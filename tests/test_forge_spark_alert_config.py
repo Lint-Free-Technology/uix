@@ -97,3 +97,38 @@ def test_alert_card_focus_treatment(page: Page) -> None:
     assert "rgb(255, 0, 0) 0px 0px 0px 1px" in result["focused"]["shadow"]
     assert result["focused"]["border"] == "rgb(255, 0, 0)"
     assert result["after"] == "none"
+
+
+def test_alert_badge_uses_theme_surface_background(page: Page) -> None:
+    result = page.evaluate(
+        """async (source) => {
+          customElements.define('action-handler', class extends HTMLElement { bind() {} });
+          new Function(`${source}\nreturn AlertSparkTest;`)();
+          const container = document.createElement('div');
+          const alert = document.createElement('uix-forge-alert');
+          alert.badge = true;
+          alert.config = { active: false, name: 'Clear' };
+          container.appendChild(alert);
+          document.body.appendChild(container);
+          await alert.updateComplete;
+          const badge = alert.shadowRoot.querySelector('ha-badge');
+          const background = () => getComputedStyle(badge).backgroundColor;
+          const fallback = background();
+          container.style.setProperty('--card-background-color', 'rgb(10, 20, 30)');
+          const cardColor = background();
+          container.style.setProperty('--ha-card-background', 'rgb(40, 50, 60)');
+          const cardBackground = background();
+          alert.style.setProperty('--ha-alert-badge-background', 'rgb(70, 80, 90)');
+          const override = background();
+          container.remove();
+          return { fallback, cardColor, cardBackground, override };
+        }""",
+        _alert_source(),
+    )
+
+    assert result == {
+        "fallback": "rgb(255, 255, 255)",
+        "cardColor": "rgb(10, 20, 30)",
+        "cardBackground": "rgb(40, 50, 60)",
+        "override": "rgb(70, 80, 90)",
+    }
