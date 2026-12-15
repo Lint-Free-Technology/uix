@@ -16,6 +16,26 @@ An element that already accepts a `uix:` configuration can define a context dire
 
 Contexts apply below their host, so a view context reaches its cards and rows. A card or row can provide a more specific direct context for its own subtree.
 
+## Relative-time context
+
+`relative_time` rules change the style requested for Home Assistant relative timestamps. For example, this view context changes the default long style to short for timestamp displays in its cards, rows, and badges:
+
+```yaml
+my-uix-theme:
+  uix-theme: my-uix-theme
+  uix-view-context-yaml: |
+    - anchor: "&hui-view"
+      relative_time:
+        rules:
+          - when:
+              request: default
+            use: short
+```
+
+`when.request` accepts `default`, `long`, or `short`; `use` accepts `long` or `short`. `default` matches a relative timestamp with no explicit style. As with entity-name rules, `when` can be a list, the first matching rule wins, and a more specific context is tried before an inherited context. A direct `relative_time` definition replaces the theme definition on the same host. A card's explicitly configured style is preserved unless a rule matches that style.
+
+The rules apply to Home Assistant's timestamp display, including relative `last_changed` and `last_updated` values. Other timestamp formats and date-only relative displays are unchanged. This context is configured through UIX, not the Home Assistant browser profile.
+
 ## Entity-name context
 
 `entity_name` controls which parts make up an automatic entity name. It does not alter a custom display name set by the user.

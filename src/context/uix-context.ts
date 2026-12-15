@@ -2,6 +2,7 @@ import { ContextProvider, createContext } from "@lit/context";
 import type { Uix } from "../uix";
 import { get_theme_context } from "../helpers/themes";
 import { matchesHostElementPath, selectTree, splitPath } from "../helpers/selecttree";
+import { patch_getter } from "../helpers/patch_function";
 
 type EntityNameItem = {
   type: "floor" | "area" | "parent_device" | "device" | "entity" | "text";
@@ -24,8 +25,12 @@ type EntityNameRule = {
   use: EntityNameUse;
 };
 
+type RelativeTimeRequest = "default" | "long" | "short";
+type RelativeTimeRule = { request: RelativeTimeRequest; use: "long" | "short" };
+
 type CompiledContext = {
   debug?: boolean;
+  relativeTimeRules?: RelativeTimeRule[];
   hasEntityName: boolean;
   entityNameRules: EntityNameRule[];
 };
@@ -140,8 +145,34 @@ function compileContext(value: unknown): CompiledContext | undefined {
   }
 
   const debug = value.debug;
+  let relativeTimeRules: RelativeTimeRule[] | undefined;
+  if (value.relative_time !== undefined) {
+    if (!isRecord(value.relative_time) || !Array.isArray(value.relative_time.rules)) {
+      contextError("relative_time requires a rules list.", value.relative_time);
+      return undefined;
+    }
+    relativeTimeRules = [];
+    for (const rule of value.relative_time.rules) {
+      if (!isRecord(rule) || (rule.use !== "long" && rule.use !== "short")) {
+        contextError("Each relative_time rule requires a long or short use value.", rule);
+        continue;
+      }
+      const conditions = Array.isArray(rule.when) ? rule.when : [rule.when];
+      if (!conditions.length) {
+        contextError("Each relative_time rule requires at least one when mapping.", rule);
+        continue;
+      }
+      for (const when of conditions) {
+        if (!isRecord(when) || !["default", "long", "short"].includes(when.request)) {
+          contextError("relative_time when.request must be default, long, or short.", when);
+          continue;
+        }
+        relativeTimeRules.push({ request: when.request, use: rule.use });
+      }
+    }
+  }
   const entityName = value.entity_name;
-  if (entityName === undefined) return { debug, hasEntityName: false, entityNameRules: [] };
+  if (entityName === undefined) return { debug, relativeTimeRules, hasEntityName: false, entityNameRules: [] };
   if (!isRecord(entityName) || !Array.isArray(entityName.rules)) {
     contextError("entity_name requires a rules list.", entityName);
     return undefined;
@@ -174,7 +205,7 @@ function compileContext(value: unknown): CompiledContext | undefined {
       rules.push({ request, use });
     }
   }
-  return { debug, hasEntityName: true, entityNameRules: rules };
+  return { debug, relativeTimeRules, hasEntityName: true, entityNameRules: rules };
 }
 
 function getScope(host: HTMLElement): UixContextScope {
@@ -404,6 +435,61 @@ function composedParent(element: Element): Element | null {
   return null;
 }
 
+function effectiveRelativeTimeRules(scope: UixContextScope): RelativeTimeRule[] {
+  return scope.direct?.relativeTimeRules ?? scope.theme?.relativeTimeRules ?? [];
+}
+
+function relativeTimeFor(element: Element, request: unknown): RelativeTimeRule | undefined {
+  const visited = new Set<Element>();
+  let candidate: Element | null = element;
+  while (candidate && !visited.has(candidate)) {
+    visited.add(candidate);
+    const scope = contextScopes.get(candidate as HTMLElement);
+    const rule = scope && effectiveRelativeTimeRules(scope).find((item) => item.request === request);
+    if (rule) return rule;
+    candidate = candidate.assignedSlot ?? composedParent(candidate);
+  }
+  return undefined;
+}
+
+// Home Assistant renders these timestamps directly rather than via hassFormatters.
+void customElements.whenDefined("hui-timestamp-display").then(() => {
+  const element = customElements.get("hui-timestamp-display");
+  if (!patch_getter(element?.prototype, "_format", function (this: HTMLElement & { dateOnly?: boolean }, original: () => any) {
+    const format = original();
+    if (this.dateOnly) return format;
+    if (format === "relative" || (isRecord(format) && format.type === "relative")) {
+      const request = isRecord(format) ? format.style ?? "default" : "default";
+      const rule = relativeTimeFor(this, request);
+      if (rule) return { ...(isRecord(format) ? format : { type: "relative" }), style: rule.use };
+    }
+    return format;
+  })) {
+    contextError("Could not install relative-time context: timestamp format getter is unavailable.");
+  }
+});
+
+function refreshRelativeTimes(host: HTMLElement): void {
+  const visited = new Set<Element | ShadowRoot>();
+  const visit = (root: Element | ShadowRoot) => {
+    if (visited.has(root)) return;
+    visited.add(root);
+    if (root instanceof Element) {
+      if (root.localName === "hui-timestamp-display") {
+        const display = root as any;
+        display._startInterval?.();
+        display.requestUpdate?.();
+      }
+      if (root instanceof HTMLSlotElement) {
+        for (const assigned of root.assignedElements()) visit(assigned);
+      }
+      if (root.shadowRoot) visit(root.shadowRoot);
+    }
+    for (const child of root.children) visit(child);
+  };
+  visit(host);
+}
+
 function matchesContextAnchor(host: HTMLElement, anchor: unknown): boolean {
   if (anchor === undefined) return true;
   if (typeof anchor !== "string" || !anchor.startsWith("&")) {
@@ -475,6 +561,7 @@ function describeContext(context: CompiledContext | undefined): Record<string, u
   if (!context) return undefined;
   return {
     debug: context.debug ?? false,
+    relative_time: context.relativeTimeRules?.map((rule) => ({ when: { request: rule.request }, use: rule.use })),
     entity_name: context.hasEntityName
       ? {
           rules: context.entityNameRules.map((rule) => ({
@@ -495,6 +582,7 @@ function traceContextScope(host: HTMLElement, scope: UixContextScope, source: "d
     console.log("Anchor:", scope.themeAnchor ?? "(none)");
   }
   console.log("Effective entity-name rules:", effectiveEntityNameRules(scope));
+  console.log("Effective relative-time rules:", effectiveRelativeTimeRules(scope));
   console.log("Scope host:", host);
   console.groupEnd();
 }
@@ -531,6 +619,7 @@ export function inspectUixContext(element: Element) {
         : undefined,
       effective: {
         debug: contextDebugEnabled(scope),
+        relative_time: effectiveRelativeTimeRules(scope),
         entity_name: effectiveEntityNameRules(scope).map((rule) => ({
           when: rule.request === "default" ? "default" : formatItems(rule.request),
           use: formatItems(rule.use.items),
@@ -578,16 +667,20 @@ export function applyDirectContext(host: HTMLElement, value: unknown, ownerType:
     // Several compatibility patches can apply UIX to the same host. Only the
     // target type that established a direct context may clear it on rebuild.
     if (!existing?.direct || existing.directOwnerType !== ownerType) return;
+    const previousRules = JSON.stringify(effectiveRelativeTimeRules(existing));
     existing.direct = undefined;
     existing.directOwnerType = undefined;
     existing.debugMatches?.clear();
+    if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(existing))) refreshRelativeTimes(host);
     if (existing.facadeInstalled) updateFormattersContext(host, existing, (host as any).hass, true);
     return;
   }
   const scope = existing ?? getScope(host);
+  const previousRules = JSON.stringify(effectiveRelativeTimeRules(scope));
   scope.direct = compileContext(value);
   scope.directOwnerType = ownerType;
   scope.debugMatches?.clear();
+  if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(scope))) refreshRelativeTimes(host);
   installHassFacade(host, scope);
   if (scope.facadeInstalled) updateFormattersContext(host, scope, (host as any).hass, true);
   traceContextScope(host, scope, "direct");
@@ -597,10 +690,12 @@ function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | un
   const existing = contextScopes.get(host);
   if (!selected) {
     if (existing) {
+      const previousRules = JSON.stringify(effectiveRelativeTimeRules(existing));
       existing.theme = undefined;
       existing.themeAnchor = undefined;
       existing.themeBindingIndex = undefined;
       existing.debugMatches?.clear();
+      if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(existing))) refreshRelativeTimes(host);
       updateFormattersContext(host, existing, (host as any).hass, true);
     }
     return;
@@ -610,10 +705,12 @@ function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | un
   // scope of their own when they do not accept hass.
   if (!existing && !hasHassSetter(host)) return;
   const scope = existing ?? getScope(host);
+  const previousRules = JSON.stringify(effectiveRelativeTimeRules(scope));
   scope.theme = selected.context;
   scope.themeAnchor = selected.anchor;
   scope.themeBindingIndex = selected.bindingIndex;
   scope.debugMatches?.clear();
+  if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(scope))) refreshRelativeTimes(host);
   installHassFacade(host, scope);
   if (scope.facadeInstalled) updateFormattersContext(host, scope, (host as any).hass, true);
   traceContextScope(host, scope, "theme");
@@ -725,11 +822,12 @@ function watchThemeContextPaths(host: HTMLElement, uix: Uix, bindings: any[]): v
     }
   };
   const update = (currentBindings: any[]) => {
-    filters = currentBindings.flatMap((binding) => {
-      if (typeof binding?.anchor !== "string") return [];
+    filters = [];
+    for (const binding of currentBindings) {
+      if (typeof binding?.anchor !== "string") continue;
       const steps = splitPath(binding.anchor).filter((step) => step.trim());
-      return steps.length > 1 && steps[0].startsWith("&") ? [steps[0].slice(1)] : [];
-    });
+      if (steps.length > 1 && steps[0].startsWith("&")) filters.push(steps[0].slice(1));
+    }
     filterState = readFilterState();
     const root = uix.parentNode;
     if (root instanceof Element || root instanceof ShadowRoot) observeRoot(root);

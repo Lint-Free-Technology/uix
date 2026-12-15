@@ -67,6 +67,7 @@ If modifying:
 ## Coding
 
 - Follow existing style.
+- Target ES2017: do not use newer JavaScript built-ins such as `Array.prototype.flatMap` unless a compatible polyfill is provided.
 - Keep card-mod compatibility unless explicitly removing it.
 - Never break existing YAML syntax.
 - New user features require documentation.
