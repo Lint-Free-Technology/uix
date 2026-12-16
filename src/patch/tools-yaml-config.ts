@@ -1,5 +1,6 @@
 import { patch_element } from "../helpers/patch_function";
 import { ModdedElement } from "../helpers/apply_uix";
+import { hass } from "../helpers/hass";
 
 const UIX_RELOAD_BTN_ID = "uix-reload-foundries-btn";
 const UIX_BROKER_RELOAD_BTN_ID = "uix-reload-broker-btn";
@@ -29,7 +30,7 @@ const ERROR_LABELS: Record<string, string> = {
 
 @patch_element("tools-yaml-config")
 class ToolsYamlConfigPatch extends ModdedElement {
-  declare hass: any;
+  declare private _uixReloadUpdate: number;
 
   updated(_orig, changedProperties) {
     _orig?.(changedProperties);
@@ -37,6 +38,7 @@ class ToolsYamlConfigPatch extends ModdedElement {
   }
 
   _uixEnsureReloadBtn(): void {
+    const update = this._uixReloadUpdate = (this._uixReloadUpdate || 0) + 1;
     if (!this.shadowRoot) return;
 
     // NOTE: ha-card order is tied to tools-yaml-config's internal DOM
@@ -77,12 +79,13 @@ class ToolsYamlConfigPatch extends ModdedElement {
       btn.addEventListener("click", async () => {
         btn.progress = true;
         try {
-          await this.hass.connection.sendMessagePromise({
+          const hs = await hass();
+          await hs.connection.sendMessagePromise({
             type: reloadType,
           });
 
           const checkResult: any =
-            await this.hass.connection.sendMessagePromise({
+            await hs.connection.sendMessagePromise({
               type: checkType,
             });
 
@@ -109,9 +112,15 @@ class ToolsYamlConfigPatch extends ModdedElement {
           } else {
             btn.actionSuccess();
           }
-        } catch {
+        } catch (error) {
           btn.progress = false;
           btn.actionError();
+          const message = (error as any)?.message || String(error);
+          btn.dispatchEvent(new CustomEvent("hass-notification", {
+            bubbles: true,
+            composed: true,
+            detail: { message: `${errorTitle}: ${message}`, duration: 10000 },
+          }));
         }
       });
 
@@ -134,17 +143,20 @@ class ToolsYamlConfigPatch extends ModdedElement {
       "uix/check_broker_files",
       "UIX Broker errors",
     );
-    if (this.hass?.user?.is_admin) {
-      addReloadButton(
-        ensureActionsDiv(UIX_LOCKS_RELOAD_ACTIONS_ID),
-        UIX_LOCKS_RELOAD_BTN_ID,
-        "UIX Locks",
-        "uix/reload_lock_files",
-        "uix/check_lock_files",
-        "UIX lock errors",
-      );
-    } else {
-      secondCard.querySelector(`#${UIX_LOCKS_RELOAD_ACTIONS_ID}`)?.remove();
-    }
+    void hass().then((hs) => {
+      if (!this.isConnected || update !== this._uixReloadUpdate) return;
+      if (hs?.user?.is_admin) {
+        addReloadButton(
+          ensureActionsDiv(UIX_LOCKS_RELOAD_ACTIONS_ID),
+          UIX_LOCKS_RELOAD_BTN_ID,
+          "UIX Locks",
+          "uix/reload_lock_files",
+          "uix/check_lock_files",
+          "UIX lock errors",
+        );
+      } else {
+        secondCard.querySelector(`#${UIX_LOCKS_RELOAD_ACTIONS_ID}`)?.remove();
+      }
+    }).catch((error) => console.error("UIX: Unable to determine reload permissions", error));
   }
 }
