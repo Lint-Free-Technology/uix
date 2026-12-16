@@ -15,6 +15,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -41,6 +42,13 @@ jobs:
         run: |
           printf 'Version: `%s`\n\n' "${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           printf 'Source commit: `%s`\n\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Commits on next since dev\n\n' >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git rev-list origin/dev..HEAD)" ]; then
+            git log origin/dev..HEAD --format="- %s ([%h](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/%H))" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'No commits unique to next.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
           printf 'Download the artifact and copy its `uix` folder into Home Assistant’s `custom_components` directory.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload integration
