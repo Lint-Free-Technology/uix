@@ -674,6 +674,7 @@ export class UixBroker {
   }
 
   set hass(value: any) {
+    const previousHass = this.brokerHass;
     const previousRtl = computeRtl(
       this.brokerHass?.language,
       this.brokerHass?.translationMetadata?.translations,
@@ -691,6 +692,10 @@ export class UixBroker {
       || previousUser?.is_admin !== nextUser?.is_admin
     ) {
       this.locks.forEach((lock) => lock.overlay.refreshAccess());
+    } else if (previousHass?.connected !== value?.connected) {
+      this.locks.forEach((lock) => lock.overlay.refreshAccess());
+    } else if (previousHass?.states !== value?.states) {
+      this.locks.forEach((lock) => lock.overlay.refreshDynamic());
     }
   }
 
@@ -1596,6 +1601,7 @@ export class UixBroker {
         id: `uix-broker-lock-${Math.random().toString(36).slice(2, 11)}`,
         overlayAttribute: "data-uix-broker-lock",
         getUser: () => this.brokerHass?.user,
+        getTemplateVariables: () => ({ config: (lock!.anchor as any)?.config ?? lock!.config }),
         onUnlocked: (overlay) => this.executeLockUnlockedAction(lock!, overlay),
       });
       this.locks.set(directive, lock);

@@ -100,9 +100,6 @@ tap_action:
 
 ## `toast` - show Home Assistant toast notification
 
-!!! info
-    `supportingText`, `action.keepOpen` and `action.icon` available in 9.1.0-beta.3
-
 Shows a Home Assistant toast notification.
 
 | config | setting | default | description |
@@ -327,143 +324,31 @@ tap_action:
 
 ## `locked_action` - require a code or confirmation before an action
 
-Runs a normal Home Assistant action only after the current user passes the configured lock. It is useful for actions such as restarts, opening gates, or changing a critical setting without needing to wrap the entire card in a Forge lock.
+`locked_action` runs a Home Assistant frontend action after the current user passes a frontend or secure lock challenge. Define a secure lock as described in [Lock spark](../forge/sparks/lock.md), then refer to it by ID.
 
 ```yaml
-type: button
-name: Restart Home Assistant
 tap_action:
   action: fire-dom-event
   uix:
     action: locked_action
     data:
-      locks:
-        - code: 1234
-          admins: true
+      secure_locks: household
       locked_action:
-        action: perform-action
-        perform_action: homeassistant.restart
+        action: toggle
 ```
 
-!!! warning
-    `locked_action` is a frontend interaction guard, not an authorization boundary. Anyone who can edit the dashboard or inspect its loaded configuration can see the code and the protected action. Use Home Assistant permissions and server-side controls for access control.
-
-### Configuration reference
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `locked_action` | object | — | **Required.** The Home Assistant action to run after the lock is passed. |
-| `locks` | list | `[]` | Ordered list of lock entries. See [Lock matching](#lock-matching) and [Lock entry keys](#lock-entry-keys). |
-| `permissive` | boolean | `false` | When `true`, users who do not match a lock entry may run the action. |
-| `entity` | string | — | Entity ID supplied to the nested action, for action types that use the card entity. |
-| `code_dialog` | object | — | Labels for the code/passphrase dialog. See [Code dialog](#code-dialog). |
-| `id` | string or number | — | Stable identifier for retry and lockout tracking. Strongly recommended when using `retry_delay` or `max_retries`; use a distinct ID for each protected action. |
-
-`locked_action` accepts any ordinary Home Assistant action object, including `perform-action`, `toggle`, `more-info`, `navigate`, and `fire-dom-event`.
+`secure_locks` accepts one ID or an ordered list of IDs. Alternatively, `locks` accepts a list of frontend lock objects, with optional `permissive`; do not use both keys. `code_dialog` customizes the challenge labels, and `entity` supplies the target entity for the nested action. UIX executes the nested frontend action only after verification; Home Assistant permissions still apply to the underlying action. An interface lock does not prevent a user from invoking an otherwise permitted action through another interface or API.
 
 ### Action data substitutions
 
-Lock actions can substitute runtime values in their `data:`. This is not template rendering: use an exact `$uix.*` token as a data value, not `{{ }}`. UIX resolves tokens recursively in maps and lists, preserves their type, and leaves ordinary strings unchanged. It never substitutes action names, targets, or data keys.
+The frontend `locked_action` and a Forge or Broker lock's `unlocked_action` support exact `$uix.*` values in their action `data`. UIX substitutes these recursively in mappings and lists; ordinary strings, action names, targets, and data keys are unchanged.
 
 | Token | Value |
 | --- | --- |
 | `$uix.user` or `$uix.user.name` | Current Home Assistant user's name, or `null` if unavailable. |
-| `$uix.user.id` | Current Home Assistant user's stable ID, or `null` if unavailable. |
+| `$uix.user.id` | Current user's ID, or `null` if unavailable. |
 | `$uix.user.is_admin` | Whether the current user is an administrator. |
-| `$uix.retry` or `$uix.retry.count` | One-based wrong-code attempt count. This is `0` for a successful `locked_action`. |
+| `$uix.retry` or `$uix.retry.count` | `0` for a successful unlock. |
 | `$uix.browser` or `$uix.browser_id` | Browser Mod browser ID, `CAST` for a Cast session, or `null` when neither is available. |
 
-The substitutions are available to `retry_action`, `failed_action`, `locked_action`, and a Forge lock spark's `unlocked_action`. This makes a nested `perform-action` suitable for passing useful script fields without adding another UIX template syntax.
-
-### Lock matching
-
-`locks` is an ordered list. The first matching active entry determines the challenge. If no active entry matches, the first matching `active: false` entry allows the action without a challenge.
-
-| Configuration | Who it matches |
-| --- | --- |
-| `users` list present | Users whose name is in the list. With `admins: true`, all admins also match. |
-| No `users` list | All non-admin users except users in `except`. |
-| No `users` list with `admins: true` | All users except users in `except`. |
-
-`admins` is additive: without it, admins are excluded from an entry unless listed in `users`. When no lock entry matches, `permissive: true` permits the action; with the default `permissive: false`, admins bypass the action guard and non-admins cannot run the action.
-
-### Lock entry keys
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `active` | boolean | `true` | Set to `false` to explicitly allow matching users without a challenge. |
-| `code` | string or number | — | Code to enter. An all-numeric code shows the Home Assistant number pad; other values use a password field. |
-| `pin` | string or number | — | Alias for `code`. |
-| `confirmation` | string, boolean, or object | — | A confirmation after any code. `true` uses Home Assistant's default text; a string supplies custom text; an object may provide `title` and `text`. |
-| `users` | list of strings | — | Usernames this entry applies to. |
-| `admins` | boolean | `false` | Extends the entry to admins. On an entry without `users`, this makes it apply to all users. |
-| `except` | list of strings | — | Usernames exempt from an entry without `users`. |
-| `retry_delay` | number or string | — | Delay after a wrong code before another attempt. Numbers are milliseconds; strings accept units such as `"10s"`. |
-| `max_retries` | number | — | Wrong-code attempts allowed before the extended lockout. |
-| `max_retries_delay` | number or string | `30000` | Lockout duration after `max_retries`. Numbers are milliseconds; strings accept units such as `"30s"` or `"5m"`. |
-| `retry_action` | object | — | Home Assistant action to run after every wrong code entry. |
-| `failed_action` | object | — | Home Assistant action to run when a wrong entry reaches `max_retries`. |
-
-### Code dialog
-
-Use `code_dialog` to customise the code or passphrase prompt.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | string | Home Assistant default | Dialog title. |
-| `submit_text` | string | Home Assistant default | Confirm button label. |
-| `cancel_text` | string | Home Assistant default | Cancel button label. |
-
-### Retry tracking
-
-Retry state is retained in the current browser session. Set `id` whenever a retry delay or lockout matters, especially if dashboard configuration can be regenerated by a template or another custom card: an explicit ID survives control recreation. The same ID shares a retry count, so different protected actions should use different IDs.
-
-`retry_action` runs for every wrong code entry. When that entry reaches `max_retries`, `failed_action` also runs after it. Both accept an ordinary Home Assistant action object, such as `perform-action` calling a script or notification service.
-
-```yaml
-tap_action:
-  action: fire-dom-event
-  uix:
-    action: locked_action
-    data:
-      id: restart-home-assistant
-      code_dialog:
-        title: Enter administrator PIN
-        submit_text: Restart
-      locks:
-        - code: 1234
-          admins: true
-          max_retries: 3
-          max_retries_delay: 5m
-          retry_action:
-            action: perform-action
-            perform_action: script.notify_uix_lock_attempt
-            data:
-              user: "$uix.user"
-              retry: "$uix.retry"
-              browser_id: "$uix.browser_id"
-      locked_action:
-        action: perform-action
-        perform_action: homeassistant.restart
-```
-
-Define the script in Home Assistant and replace `mobile_app_your_phone` with your mobile app's notify action. The `{{ }}` expressions below are ordinary Home Assistant script templates, not UIX substitutions.
-
-```yaml
-script:
-  notify_uix_lock_attempt:
-    alias: Notify UIX Lock Attempt
-    fields:
-      user:
-        required: true
-      retry:
-        required: true
-      browser_id:
-        required: false
-    sequence:
-      - action: notify.mobile_app_your_phone
-        data:
-          title: UIX lock attempt
-          message: >-
-            {{ user }} entered an incorrect code (attempt {{ retry }}) from {{ browser_id or "an unknown browser" }}.
-```
+Secure lock retry and failure actions use [Home Assistant templates](../forge/sparks/lock.md#retry-actions) instead of these frontend substitutions.

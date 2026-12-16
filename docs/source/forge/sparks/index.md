@@ -16,6 +16,7 @@ Available sparks:
 - :label: [Attribute](attribute.md) — add, replace or remove an attribute of any element within the forged element.
 - :zap: [Event](event.md) — receive DOM events from `fire-dom-event` actions and expose their data as template variables.
 - :star: [Tile Icon](tile-icon.md) — insert a `ha-tile-icon` element as a sibling before or after any element within the forged element.
+- :material-alert-circle-outline: [Alert](alert.md) — simulate an alert card or badge for any entity with configurable states, colors, and pulse.
 - :shield: [State Badge](state-badge.md) — insert a `state-badge` element as a sibling before or after any element within the forged element.
 - :material-grid: [Grid](grid.md) — apply CSS Grid layout to any container element within the forged element.
 - :mag: [Search](search.md) — find elements within a container by CSS selector and optional text filter, then apply class, attribute, or text mutations to all matches.

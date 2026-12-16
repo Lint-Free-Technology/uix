@@ -516,9 +516,7 @@ The tooltip is inserted as a sibling of its target. Set the `--uix-tooltip-*` CS
   entity: light.living_room
   unlocked_action:
     action: toggle
-  locks:
-    - code: 1234
-      admins: true
+  secure_locks: household
 ```
 
 The directive anchor is the locked element by default. Set `for` to a relative selector to lock a descendant, or use `for: previous` directly after an element-producing directive such as `button`, `badge`, or `tile-icon`.
@@ -528,12 +526,10 @@ The directive anchor is the locked element by default. Set `for` to a relative s
   icon: mdi:account
 - type: lock
   for: previous
-  locks:
-    - confirmation: true
-      admins: true
+  secure_locks: household
 ```
 
-Use `anchor` to change the directive's root for `for` selectors. `locks`, `permissive`, `code_dialog`, `action`, `duration`, `icon_locked`, `icon_unlocked`, `icon_locked_color`, `icon_unlocked_color`, `icon_position`, and `icon_size` have the same meaning as the Forge lock spark. Lock entries can also set `retry_action` and `failed_action`, which run ordinary Home Assistant actions after a wrong code and when a wrong code reaches `max_retries`, respectively. On the final wrong code, `retry_action` runs before `failed_action`.
+Use `anchor` to change the directive's root for `for` selectors. `locks`, `secure_locks`, `permissive`, `code_dialog`, `action`, `duration`, `icon_locked`, `icon_unlocked`, `icon_locked_color`, `icon_unlocked_color`, `icon_position`, and `icon_size` have the same meaning as the Forge lock spark. Secure lock definitions can set `retry_action` and `failed_action`; see [retry actions](../forge/sparks/lock.md#retry-actions).
 
 `unlocked_action` is optional. A normal Home Assistant action runs against `entity`; `element_tap`, `element_hold`, and `element_double_tap` dispatch the corresponding action from the locked element's `config` when it has one.
 
@@ -551,13 +547,11 @@ Use `uix` for UIX Styling on the generated overlay. Its UIX type is `uix-broker-
 
 ```yaml
 - type: lock
-  locks:
-    - confirmation: true
-      admins: true
+  secure_locks: household
   uix:
     style: |
       :host {
-        --uix-lock-background: {{ 'rgba(0, 0, 0, 0.35)' if config.locks else 'transparent' }};
+        --uix-lock-background: {{ 'rgba(0, 0, 0, 0.35)' if config.secure_locks else 'transparent' }};
       }
 ```
 

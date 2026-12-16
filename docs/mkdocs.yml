@@ -108,6 +108,7 @@ nav:
           - forge/sparks/attribute.md
           - forge/sparks/event.md
           - forge/sparks/tile-icon.md
+          - forge/sparks/alert.md
           - forge/sparks/state-badge.md
           - forge/sparks/grid.md
           - forge/sparks/search.md

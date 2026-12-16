@@ -48,22 +48,7 @@ card:
         sparks:
           - type: lock
             for: $ hui-generic-entity-row
-            locks:
-              - admins: true
-                code: 1234
-                active: |
-                  {{ is_state("input_boolean.test_boolean", "on") }}
-                confirmation:
-                  title: First Lock
-                  text: |
-                    {{ entity_name(config.element.entity) }}
-              - admins: true
-                active: |
-                  {{ is_state("light.bed_light", "on" )}}
-                confirmation:
-                  title: Second Lock
-                  text: |
-                    {{ entity_name(config.element.entity) }}
+            secure_locks: [test_first, test_second_off]
         uix:
           style: |
             hui-toggle-entity-row {
@@ -80,20 +65,7 @@ card:
         sparks:
           - type: lock
             for: $ hui-generic-entity-row
-            locks:
-              - admins: true
-                code: 1234
-                active: |
-                  {{ is_state("input_boolean.test_boolean", "on") }}
-                confirmation:
-                  title: First Lock
-                  text: |
-                    {{ entity_name(config.element.entity) }}
-              - admins: true
-                confirmation:
-                  title: Second Lock
-                  text: |
-                    {{ entity_name(config.element.entity) }}
+            secure_locks: [test_first, test_second]
         uix:
           style: |
             hui-toggle-entity-row {

@@ -26,6 +26,9 @@ docs/source/assets/page-assets/forge/sparks/attribute-replace-template-manually-
 
 docs/source/assets/page-assets/using/custom-panel-browser-mod.png
 
+# Using - app panel example requires Zigbee2MQTT, which is not in the test harness
+docs/source/assets/page-assets/using/app-panel-example.png
+
 # Broker
 
 docs/source/assets/page-assets/broker/broker-button-directive.png

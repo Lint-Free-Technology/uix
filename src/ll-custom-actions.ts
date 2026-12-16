@@ -12,9 +12,20 @@ import {
   withLockActionData,
 } from "./helpers/lock-access";
 
+const hassActionAnchors = new WeakMap<object, HTMLElement>();
 const lockedActionRetryStates = new Map<string, LockRetryState>();
 const fallbackLockedActionRetryStates = new WeakMap<EventTarget, Map<string, LockRetryState>>();
-const hassActionAnchors = new WeakMap<object, HTMLElement>();
+
+const lockedActionState = (source: EventTarget, data: Record<string, any>): LockRetryState => {
+  const hasId = data.id != null && data.id !== "";
+  const id = hasId ? String(data.id) : JSON.stringify({ locks: data.locks, permissive: data.permissive,
+    code_dialog: data.code_dialog, locked_action: data.locked_action });
+  let states = hasId ? lockedActionRetryStates : fallbackLockedActionRetryStates.get(source);
+  if (!states) { states = new Map(); fallbackLockedActionRetryStates.set(source, states); }
+  let state = states.get(id);
+  if (!state) { state = createLockRetryState(); states.set(id, state); }
+  return state;
+};
 const openPopoverDialogTags = new Set<string>();
 
 interface PopoverDialogParams {
@@ -259,40 +270,6 @@ function isolatePopoverButton(button: HTMLElement, closePopover?: () => void) {
     closePopover?.();
   });
 }
-
-const lockedActionState = (source: EventTarget, data: Record<string, any>): LockRetryState => {
-  const hasId = data.id != null && data.id !== "";
-  const id = hasId
-    ? String(data.id)
-    : JSON.stringify({
-      locks: data.locks,
-      permissive: data.permissive,
-      code_dialog: data.code_dialog,
-      locked_action: data.locked_action,
-    });
-  if (hasId) {
-    let state = lockedActionRetryStates.get(id);
-    if (!state) {
-      state = createLockRetryState();
-      lockedActionRetryStates.set(id, state);
-    }
-    return state;
-  }
-
-  let states = fallbackLockedActionRetryStates.get(source);
-  if (!states) {
-    states = new Map();
-    fallbackLockedActionRetryStates.set(source, states);
-  }
-  // The fallback keeps ordinary static actions stable for as long as their
-  // source control is retained. An explicit id survives control recreation.
-  let state = states.get(id);
-  if (!state) {
-    state = createLockRetryState();
-    states.set(id, state);
-  }
-  return state;
-};
 
 // Add a listener to execute UIX custom actions via the Home Assistant `fire-dom-event` / `ll-custom` action
 window.addEventListener("uix-bootstrap", async (ev: Event) => {
@@ -680,12 +657,15 @@ export class Actions {
     const hs = await hass();
     const allowed = await requestLockAccess({
       config: {
-        locks: Array.isArray(data.locks) ? data.locks : [],
-        permissive: data.permissive === true,
+        locks: data.locks,
+        secure_locks: data.secure_locks,
+        backend_locks: data.backend_locks,
+        permissive: data.permissive,
         code_dialog: data.code_dialog && typeof data.code_dialog === "object" ? data.code_dialog : {},
       },
       user: hs?.user,
       anchor: source,
+      templateVariables: { config: data },
       retryState: lockedActionState(source, data),
     });
     if (!allowed) return;

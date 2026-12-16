@@ -1,6 +1,9 @@
 DOMAIN = "uix"
 NAME = "UI eXtension for Home Assistant"
 
+# Internal marker substituted only for legacy Broker lock directives.
+LEGACY_BROKER_LOCK = "__uix_broker_migration__"
+
 CARD_MOD_FRONTEND_SCRIPT_URL = "card-mod.js"
 FRONTEND_SCRIPT_URL = "uix.js"
 FRONTEND_SCRIPT_FRAME = "uixFrame.js"
@@ -16,6 +19,9 @@ CONF_FOUNDRIES = "foundries"
 CONF_UIX_BROKER = "uix_broker"
 CONF_UIX_BROKER_FILES = "uix_broker_files"
 CONF_FOUNDRY_FILES = "foundry_files"
+CONF_UIX_LOCKS = "uix_locks"
+CONF_UIX_LOCK_FILES = "uix_lock_files"
+DATA_PRIVATE_LOCK_FILES = f"{DOMAIN}_private_lock_files"
 CONF_CUSTOM_SIDEBAR_PANELS = "custom_sidebar_panels"
 CONF_CUSTOM_SIDEBAR_PANEL_ICON = "icon"
 CONF_CUSTOM_SIDEBAR_PANEL_OPEN_IN_NEW_TAB = "open_in_new_tab"
@@ -52,5 +58,7 @@ WS_ADD_BROKER_FILE = f"{DOMAIN}/add_broker_file"
 WS_REMOVE_BROKER_FILE = f"{DOMAIN}/remove_broker_file"
 WS_RELOAD_BROKER_FILES = f"{DOMAIN}/reload_broker_files"
 WS_CHECK_BROKER_FILES = f"{DOMAIN}/check_broker_files"
+WS_RELOAD_LOCK_FILES = f"{DOMAIN}/reload_lock_files"
+WS_CHECK_LOCK_FILES = f"{DOMAIN}/check_lock_files"
 
 EVENT_FOUNDRIES_UPDATED = f"{DOMAIN}_foundries_updated"

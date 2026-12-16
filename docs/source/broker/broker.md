@@ -85,9 +85,7 @@ uix_broker:
 
 Use **Manage Broker files** to register, deregister, or reload files. File paths may be absolute or relative to the Home Assistant configuration directory. Registered files are read in registration order, then UI-configured interactions are appended. All interactions are delivered to connected browsers as one list.
 
-YAML file configurations use the same Home Assistant YAML resolution as Foundries, including `!include` and `!secret`. The **UIX Broker** action in **Tools → YAML** reloads all registered Broker files and reports file
-errors. For YAML-mode dashboards, the dashboard's built-in **Refresh** action
-also reloads registered Broker files.
+YAML files support `!include` and `!uix_param` within the registered file's directory and subdirectories. `!uix_param` selects a key from another YAML file to separate configuration, but the value is still sent to connected users. `!secret` and `!env_var` are blocked. See [parameters and YAML security](../forge/foundries.md#parameters-in-a-separate-file). The **UIX Broker** action in **Tools → YAML** reloads all registered Broker files and reports file errors. For YAML-mode dashboards, the dashboard's built-in **Refresh** action also reloads registered Broker files.
 
 ## Synchronous vs asynchronous interaction execution paths
 

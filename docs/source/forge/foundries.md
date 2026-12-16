@@ -40,7 +40,7 @@ You can store foundries in ordinary YAML files anywhere inside (or accessible fr
 - supports version control (git, etc.)
 - lets you use any text editor
 - supports YAML anchors (`&`) and merge keys (`<<: *`) for DRY configurations
-- supports `!include` and `!secret` directives (no quoting required — the file is loaded by HA's native YAML loader)
+- supports `!include` directives within the registered file's directory and its subdirectories
 
 #### File format
 
@@ -184,86 +184,39 @@ The two `type` values must be the same concrete string. A dynamic type, a mismat
 
 See [Keep the element's configuration in `element_base`](./forge.md#keep-the-elements-configuration-in-element_base) for the complete model, and [UIX Forge](./index.md) for the other `forge` and `element` options.
 
-## Including external files and secrets
+## YAML security
 
-Foundry configs support HA YAML directives such as `!include` and `!secret`. The behaviour differs slightly depending on whether the foundry is a UI Foundry or a YAML File Foundry.
+Foundry and Broker configurations are sent to connected Home Assistant users. Do not put passwords, PINs, tokens, or other secrets in these configurations, including values supplied by templates or included files. UIX cannot keep a value secret after it is sent to a browser; frontend locks do not protect it.
 
-- **In a YAML File Foundry** — the file is loaded by HA's native YAML loader, so `!include` and `!secret` work exactly as they do in `configuration.yaml`. No quoting is required.
-- **In a UI Foundry** — foundries are entered as plain text in the browser. The browser's YAML parser does not understand `!` tags, so they must be quoted as string literals and are resolved by UIX at serve time.
+Registered YAML files support `!include` and the `!include_dir_*` variants for files within the registered file's directory and its subdirectories. Include paths are relative to the file containing the directive. Paths outside that directory, hidden paths, and `secrets.yaml` are blocked. YAML anchors and merge keys remain available.
 
-!!! warning "Quoting required in UI Foundries"
-    In the ObjectSelector / YAML editor in the HA UI, `!include` and `!secret` **must be quoted**. Write them as `"!include path/to/file.yaml"` or `"!secret my_key"`.
+### Parameters in a separate file
 
-    In YAML File Foundries on disk they are unquoted, as in any other HA YAML file.
+Use `!uix_param [file, key]` in a registered Foundry or Broker YAML file to select one top-level key from a separate YAML mapping. The file path is relative to the YAML file containing the tag and follows the same directory and private-file restrictions as `!include`. Both the filename and key must be non-empty strings. A missing file, non-mapping file, missing key, invalid tag, or recursive include makes the registered file invalid.
 
-### `!include`
-
-Use `!include` to replace any value with the contents of an external YAML file. The path is relative to the HA config directory.
+For example, a Broker file can refer to a user match stored in a subdirectory.
 
 ```yaml
-# /config/uix/my_forge_styles.yaml
-style: "ha-card { background: teal; }"
+uix_broker:
+  - realm: browser
+    anchor: "&home-assistant"
+    rules:
+      - type: user
+        match: !uix_param [parameters/users.yaml, wall_panel]
+    directives: []
 ```
 
 ```yaml
-# In a YAML File Foundry — no quoting needed
-uix_foundries:
-  my_tile:
-    forge:
-      mold: card
-    element:
-      type: tile
-      entity: "{{ config.entity }}"
-      uix: !include uix/my_forge_styles.yaml
+# parameters/users.yaml
+wall_panel: "Wall Panel"
+administrator: "Darryn"
 ```
 
-```yaml
-# In a UI Foundry — must be quoted
-forge:
-  mold: card
-element:
-  type: tile
-  entity: "{{ config.entity }}"
-  uix: "!include uix/my_forge_styles.yaml"
-```
+The selected value can be a scalar, list, or mapping. This feature separates configuration for reuse or sharing. **It does not prevent disclosure.** Selected values are included in the Foundry or Broker configuration sent to connected browsers. Do not store private values for use with `!uix_param`. `!secret` and `!env_var` remain blocked in parameter files as well as their includes. UI-managed configuration does not resolve `!uix_param`; use it in registered YAML files.
 
-The included file must contain the full value for the key it replaces. In the example above `my_forge_styles.yaml` contains a `uix` config dict (with a `style` key), so the `uix:` key of the element ends up as that dict after resolution.
+UIX blocks `!secret` and `!env_var` in registered Foundry and Broker YAML, including included files, and replaces their values with null. UI-managed Foundry and Broker settings also replace quoted YAML tag expressions such as `"!secret my_pin"` and `"!include file.yaml"` with null. These references are not resolved. UIX creates a single repair and logs a warning when it encounters a blocked secret. The repair clears after a configuration update or reload once all registered Foundry and Broker files and UI-managed settings can be checked and no blocked secrets remain. Home Assistant dashboard YAML is unaffected.
 
-### `!secret`
-
-Use `!secret` to pull a value from `secrets.yaml` in the HA config directory.
-
-```yaml
-# /config/secrets.yaml
-accent_colour: teal
-lock_pin: "1234"
-```
-
-```yaml
-# In a YAML File Foundry — no quoting needed
-uix_foundries:
-  my_tile:
-    forge:
-      mold: card
-      billets:
-        accent: !secret accent_colour
-    element:
-      type: tile
-      entity: "{{ config.entity }}"
-```
-
-```yaml
-# In a UI Foundry — must be quoted
-forge:
-  mold: card
-  billets:
-    accent: "!secret accent_colour"
-element:
-  type: tile
-  entity: "{{ config.entity }}"
-```
-
-For more information on HA secrets see <https://www.home-assistant.io/docs/configuration/secrets/>.
+This is a breaking change for Foundry and Broker configurations that previously used `!secret`. Move private lock codes into [secure locks](../forge/sparks/lock.md#define-secure-locks), where `!secret` remains supported. A frontend lock can use a literal code when you accept that the code is visible to users who receive its configuration. Remove other secrets from Foundry and Broker configuration or redesign the affected feature so private values stay on the backend. A frontend lock whose `code` or `pin` is blocked remains locked and shows an error. Review whether previously used secrets were exposed and consider changing sensitive credentials.
 
 ## Merge behaviour
 

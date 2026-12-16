@@ -3,8 +3,10 @@ import { ModdedElement } from "../helpers/apply_uix";
 
 const UIX_RELOAD_BTN_ID = "uix-reload-foundries-btn";
 const UIX_BROKER_RELOAD_BTN_ID = "uix-reload-broker-btn";
+const UIX_LOCKS_RELOAD_BTN_ID = "uix-reload-locks-btn";
 const UIX_FOUNDRIES_RELOAD_ACTIONS_ID = "uix-reload-foundries-actions";
 const UIX_BROKER_RELOAD_ACTIONS_ID = "uix-reload-broker-actions";
+const UIX_LOCKS_RELOAD_ACTIONS_ID = "uix-reload-locks-actions";
 
 const ERROR_LABELS: Record<string, string> = {
   file_not_found: "The file was not found. Check the path and try again.",
@@ -21,6 +23,8 @@ const ERROR_LABELS: Record<string, string> = {
   broker_file_missing_key: "The Broker file must have a top-level 'uix_broker' key.",
   broker_file_invalid_config:
     "The 'uix_broker' key must be a YAML list of Broker interactions.",
+  lock_file_not_found: "The lock file was not found. Check the path and try again.",
+  lock_file_invalid: "The lock file is invalid. Check its YAML, lock definitions and secret references.",
 };
 
 @patch_element("tools-yaml-config")
@@ -130,5 +134,17 @@ class ToolsYamlConfigPatch extends ModdedElement {
       "uix/check_broker_files",
       "UIX Broker errors",
     );
+    if (this.hass?.user?.is_admin) {
+      addReloadButton(
+        ensureActionsDiv(UIX_LOCKS_RELOAD_ACTIONS_ID),
+        UIX_LOCKS_RELOAD_BTN_ID,
+        "UIX Locks",
+        "uix/reload_lock_files",
+        "uix/check_lock_files",
+        "UIX lock errors",
+      );
+    } else {
+      secondCard.querySelector(`#${UIX_LOCKS_RELOAD_ACTIONS_ID}`)?.remove();
+    }
   }
 }

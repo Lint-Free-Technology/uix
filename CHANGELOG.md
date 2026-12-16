@@ -1,47 +1,56 @@
-## [9.2.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.4...v9.2.0-beta.5) (2026-11-30)
-
-
-### 🐞 Bug Fixes
-
-* Forge native card editor not able to edit ([2c98e26](https://github.com/Lint-Free-Technology/uix/commit/2c98e26596a59bb7fa2b61bed6e1117b4a419a15))
-
-## [9.2.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.3...v9.2.0-beta.4) (2026-11-29)
+## [10.1.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0-beta.0) (2026-12-15)
 
 
 ### ⭐ New Features
 
-* Support full context host/element anchor paths rather than just host ([#746](https://github.com/Lint-Free-Technology/uix/issues/746)) ([70645b9](https://github.com/Lint-Free-Technology/uix/commit/70645b9d066635f3023f9535df62582e017707ea))
+* relative_time format context ([#786](https://github.com/Lint-Free-Technology/uix/issues/786)) ([a28b57d](https://github.com/Lint-Free-Technology/uix/commit/a28b57db746907d1a66acb0b5e6b3acd63f407ad))
+* **forge:** Alert spark for extensible alert cards and badges with configurable alert state(s), color, name and icon. Alert `active` template also supported. ([#787](https://github.com/Lint-Free-Technology/uix/issues/787)) ([335a7cd](https://github.com/Lint-Free-Technology/uix/commit/335a7cda7ac877487cb518bb0c1121797d815e1f)), closes [#776](https://github.com/Lint-Free-Technology/uix/issues/776)
 
-## [9.2.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.2...v9.2.0-beta.3) (2026-11-27)
+### 📔 Documentation
 
+* add security policy ([a4e5990](https://github.com/Lint-Free-Technology/uix/commit/a4e59904a26622a424fa37c27d5197dc11a174a5))
+
+## [10.0.0](https://github.com/Lint-Free-Technology/uix/compare/v9.2.1...v10.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* Foundry and Broker configuration sent to clients no longer resolves secret and environment tags. Move private lock codes to secure locks and update include paths to stay within the registered file directory.
+
+### ⭐ New Features
+
+* secure UIX YAML handling and add secure locks ([460e403](https://github.com/Lint-Free-Technology/uix/commit/460e4038c3f2f646a26498a6c6cc2f0c7d8e2994))
+
+### 🐞 Bug Fixes
+
+* **security:** limit client-supplied log messages ([de01134](https://github.com/Lint-Free-Technology/uix/commit/de01134a0b9901b924c79a7ed5f3b7b25715771c))
+* **security:** restrict UIX configuration management to administrators ([9cc80e9](https://github.com/Lint-Free-Technology/uix/commit/9cc80e93dd74ea801e9aa6ee5f09e2f510faa8f7))
+
+### [9.2.1](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0...v9.2.1) (2026-12-10)
+
+
+### 🐞 Bug Fixes
+
+* Don't reload badge when no configuration-transforming Sparks are present. ([3beb96e](https://github.com/Lint-Free-Technology/uix/commit/3beb96e150070df88ba34d0084441231571f121c))
+* Update entity row patch to work with Home Assistant 2027.1.0 ([#767](https://github.com/Lint-Free-Technology/uix/issues/767)) ([292c531](https://github.com/Lint-Free-Technology/uix/commit/292c53195baab2fa7ec3edb733663b77f744d4c5))
+
+## [9.2.0](https://github.com/Lint-Free-Technology/uix/compare/v9.1.0...v9.2.0) (2026-12-02)
+
+
+**Requires Home Assistant 2026.12 or greater**
 
 ### ⭐ New Features
 
 * **action:** Add new toast action options `supportingText`, `action.icon` and `action.keepOpen` ([#743](https://github.com/Lint-Free-Technology/uix/issues/743)) ([170f9e4](https://github.com/Lint-Free-Technology/uix/commit/170f9e45411538bcdd2fa191d3d88d78ac397333))
 * **forge:** Strategy mold, Configuration Spark, Entities Spark ([675a633](https://github.com/Lint-Free-Technology/uix/commit/675a6339204d3791f29b3a9046cc9cd38d70dba7))
-
-## [9.2.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.1...v9.2.0-beta.2) (2026-11-25)
-
-
-**Requires Home Assistant 2026.12.0.devXXX or greater**
+* **lock:** Add retry and failed lock actions with lock even data repalcements (data repalcements also added to unlocked action) ([#738](https://github.com/Lint-Free-Technology/uix/issues/738)) ([9528baa](https://github.com/Lint-Free-Technology/uix/commit/9528baaee9cedc2cfb862cda2d6391b8a1fc647c))
+* **lock:** Fire retry and failed events for lock (spark/interaction) ([#736](https://github.com/Lint-Free-Technology/uix/issues/736)) ([6597c4d](https://github.com/Lint-Free-Technology/uix/commit/6597c4def884f1595a6c3ffcbd337b1579f3fd80))
+* Support full context host/element anchor paths rather than just host ([#746](https://github.com/Lint-Free-Technology/uix/issues/746)) ([70645b9](https://github.com/Lint-Free-Technology/uix/commit/70645b9d066635f3023f9535df62582e017707ea))
 
 ### 🐞 Bug Fixes
 
+* Forge native card editor not able to edit ([2c98e26](https://github.com/Lint-Free-Technology/uix/commit/2c98e26596a59bb7fa2b61bed6e1117b4a419a15))
 * Update ha-user-badge for `--uix-image-for-<entity_id>` for Home Assistant 2026.12 ([b223375](https://github.com/Lint-Free-Technology/uix/commit/b2233757d8d4a91decae3f0ff8cd21ec419ccb68))
-
-## [9.2.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v9.2.0-beta.0...v9.2.0-beta.1) (2026-11-23)
-
-
-### ⭐ New Features
-
-* **lock:** Add retry and failed lock actions with lock even data repalcements (data repalcements also added to unlocked action) ([#738](https://github.com/Lint-Free-Technology/uix/issues/738)) ([9528baa](https://github.com/Lint-Free-Technology/uix/commit/9528baaee9cedc2cfb862cda2d6391b8a1fc647c))
-
-## [9.2.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v9.1.0...v9.2.0-beta.0) (2026-11-23)
-
-
-### ⭐ New Features
-
-* **lock:** Fire retry and failed events for lock (spark/interaction) ([#736](https://github.com/Lint-Free-Technology/uix/issues/736)) ([6597c4d](https://github.com/Lint-Free-Technology/uix/commit/6597c4def884f1595a6c3ffcbd337b1579f3fd80))
 
 ## [9.1.0](https://github.com/Lint-Free-Technology/uix/compare/v9.0.0...v9.1.0) (2026-11-19)
 
