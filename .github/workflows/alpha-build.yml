@@ -25,21 +25,28 @@ jobs:
         run: npm ci
 
       - name: Set alpha version
-        run: npm version "11.0.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" --no-git-tag-version
+        id: version
+        run: |
+          version="11.0.0-alpha.${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            version="${version}.${GITHUB_RUN_ATTEMPT}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          npm version "$version" --no-git-tag-version
 
       - name: Build integration
         run: npm run build
 
       - name: Summarize build
         run: |
-          printf 'Version: `11.0.0-alpha.%s.%s`\n\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Version: `%s`\n\n' "${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           printf 'Source commit: `%s`\n\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           printf 'Download the artifact and copy its `uix` folder into Home Assistant’s `custom_components` directory.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload integration
         uses: actions/upload-artifact@v4
         with:
-          name: uix-11.0.0-alpha.${{ github.run_number }}.${{ github.run_attempt }}
+          name: uix-${{ steps.version.outputs.version }}
           path: custom_components/
           if-no-files-found: error
           retention-days: 30
