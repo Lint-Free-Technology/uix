@@ -23,7 +23,7 @@ import { getLovelaceRoot, hass, translate } from "../helpers/hass";
 import { bind_template, hasTemplate, unbind_template } from "../helpers/templates";
 import { apply_uix, buildMacros, buildBillets, UixConfig } from "../helpers/apply_uix";
 import { UIX_FORGE_MOLD_CLASSES, UixForgeMold } from "./molds/uix-mold";
-import { HomeSummaryContextProjection, UixForgeSparkController } from "./sparks/uix-spark-controller";
+import { UixForgeSparkController } from "./sparks/uix-spark-controller";
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -440,8 +440,6 @@ export class UixForge extends LitElement {
   private _cancelTemplateRefresh?: () => void;
   private _templateGeneration = 0;
   private _transformError?: string;
-  private _homeSummaryContext?: HomeSummaryContextProjection;
-  private _homeSummaryContextOwner?: unknown;
 
   constructor() {
       super();
@@ -461,27 +459,6 @@ export class UixForge extends LitElement {
 
   public static async getConfigElement(): Promise<HTMLElement> {
     return document.createElement("uix-forge-editor");
-  }
-
-  /** Give a wrapped Home Summary card a local filtered source universe. */
-  public setHomeSummaryExclusions(owner: unknown, ids: readonly string[]): void {
-    this._homeSummaryContextOwner = owner;
-    this._homeSummaryContext ??= new HomeSummaryContextProjection(this);
-    this._homeSummaryContext.setExcluded(ids);
-    this._homeSummaryContext.refresh(this.hass);
-  }
-
-  /** Keep the local projection live without replacing its native card. */
-  public refreshHomeSummaryContext(owner: unknown): void {
-    if (this._homeSummaryContextOwner !== owner) return;
-    this._homeSummaryContext?.refresh(this.hass);
-  }
-
-  /** Stop a disconnected or replaced Home Summary Spark from owning the projection. */
-  public clearHomeSummaryExclusions(owner: unknown): void {
-    if (this._homeSummaryContextOwner !== owner) return;
-    this._homeSummaryContextOwner = undefined;
-    this._homeSummaryContext?.clear();
   }
 
   /** Whether an element template observes a query-only Entities Spark result. */
@@ -1650,10 +1627,6 @@ export class UixForge extends LitElement {
     if (_changedProperties.has("hass")) {
       this.forgedElement && (this.forgedElement.hass = this.hass);
       this._sparkController.hassChanged(_changedProperties.get("hass"), this.hass);
-      // A disconnected Home Summary Spark clears its exclusions but retains
-      // the scoped providers until its Forge is discarded. Keep that restored
-      // local context current on every later Hass update.
-      if (this._homeSummaryContextOwner === undefined) this._homeSummaryContext?.refresh(this.hass);
     }
     if (_changedProperties.has("preview")) {
       this.forgedElement && (this.forgedElement.preview = this.preview);

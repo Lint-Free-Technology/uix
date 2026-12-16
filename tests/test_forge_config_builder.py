@@ -16,7 +16,6 @@ BADGE_PICKER_PATCH_TS = REPO_ROOT / "src" / "patch" / "hui-badge-picker.ts"
 BLANK_BADGE_TS = REPO_ROOT / "src" / "cards" / "uix-forge-blank-badge.ts"
 CONFIG_TRANSFORM_TS = REPO_ROOT / "src" / "forge" / "config-transform.ts"
 ENTITIES_TRANSFORM_TS = REPO_ROOT / "src" / "forge" / "entities-transform.ts"
-HOME_SUMMARY_SPARK_TS = REPO_ROOT / "src" / "forge" / "sparks" / "uix-spark-home-summary.ts"
 FORGE_STRATEGY_TS = REPO_ROOT / "src" / "forge" / "uix-forge-strategy.ts"
 ENSURE_ELEMENT_TS = REPO_ROOT / "src" / "helpers" / "dom" / "ensure-element.ts"
 
@@ -175,7 +174,7 @@ def test_config_spark_wraps_generated_cards_in_every_cards_list() -> None:
                 "const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2020' });"
                 "const moduleObj = { exports: {} }; new Function('require', 'module', 'exports', code)(require, moduleObj, moduleObj.exports);"
                 "const sourceConfig = { sections: [{ cards: [{ type: 'home-summary', summary: 'maintenance' }, { type: 'home-summary', summary: 'light' }] }], sidebar: { sections: [{ cards: [{ type: 'home-summary', summary: 'maintenance' }] }] } };"
-                "const patch = { op: 'wrap_card', all: 'cards', where: { type: 'home-summary', summary: 'maintenance' }, value: { forge: { mold: 'card', sparks: [{ type: 'home-summary', exclude: [{ label: 'excluded_from_maintenance' }] }] } } };"
+                "const patch = { op: 'wrap_card', all: 'cards', where: { type: 'home-summary', summary: 'maintenance' }, value: { forge: { mold: 'card', sparks: [{ type: 'tooltip', selector: 'ha-card', content: 'Maintenance' }] } } };"
                 "const wrapped = moduleObj.exports.applyConfigPatches(sourceConfig, [patch]);"
                 "const noMatch = moduleObj.exports.applyConfigPatches({ cards: [{ type: 'tile' }] }, [{ ...patch, required: false }]);"
                 "let wrongMold; try { moduleObj.exports.applyConfigPatches({ cards: [{ type: 'home-summary', summary: 'maintenance' }] }, [{ ...patch, value: { forge: { mold: 'strategy' } } }]); } catch (error) { wrongMold = error.message; }"
@@ -200,8 +199,9 @@ def test_config_spark_wraps_generated_cards_in_every_cards_list() -> None:
             "mold": "card",
             "sparks": [
                 {
-                    "type": "home-summary",
-                    "exclude": [{"label": "excluded_from_maintenance"}],
+                    "type": "tooltip",
+                    "selector": "ha-card",
+                    "content": "Maintenance",
                 }
             ],
         },
@@ -211,55 +211,6 @@ def test_config_spark_wraps_generated_cards_in_every_cards_list() -> None:
     assert sidebar_cards[0]["element_base"] == {"type": "home-summary", "summary": "maintenance"}
     assert result["noMatch"] == {"cards": [{"type": "tile"}]}
     assert "forge.mold must be card" in result["wrongMold"]
-
-
-def test_home_summary_spark_selects_excluded_entities_without_reconfiguring_card() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            (
-                "const esbuild = require('esbuild');"
-                "const timers = []; global.window = { setTimeout: (callback) => { timers.push(callback); return timers.length; }, clearTimeout: () => {} };"
-                "const output = esbuild.buildSync({ entryPoints: [process.argv[1]], bundle: true, platform: 'node', write: false, format: 'cjs', target: 'es2020' }).outputFiles[0].text;"
-                "const moduleObj = { exports: {} }; new Function('require', 'module', 'exports', output)(require, moduleObj, moduleObj.exports);"
-                "const calls = [];"
-                "const hass = { states: { 'light.keep': { state: 'on', attributes: {} }, 'light.selected': { state: 'on', attributes: {} }, 'light.hidden': { state: 'on', attributes: {} }, 'light.other': { state: 'on', attributes: {} } }, entities: { 'light.hidden': { entity_id: 'light.hidden', labels: ['excluded_from_home_summaries'] } }, labels: { excluded_from_home_summaries: { label_id: 'excluded_from_home_summaries', name: 'Excluded from Home summaries' } } };"
-                "const forge = { hass, isConnected: true, forgedElementConfig: { type: 'home-summary', summary: 'light' }, setHomeSummaryExclusions: (_owner, ids) => calls.push(['set', ids]), refreshHomeSummaryContext: () => calls.push(['refresh']), clearHomeSummaryExclusions: () => calls.push(['clear']) };"
-                "const spark = new moduleObj.exports.UixForgeSparkHomeSummary({ forge, selectionHass: () => forge.hass }, { type: 'home-summary', exclude: [{ label: 'excluded_from_home_summaries' }] });"
-                "spark.configUpdated(spark.config); spark.updated(new Map([['hass', hass]])); spark.disconnectedCallback();"
-                "const queryCalls = []; const queryForge = { ...forge, setHomeSummaryExclusions: (_owner, ids) => queryCalls.push(ids) };"
-                "const querySets = { included_for_maintenance: ['light.keep', 'light.selected'], excluded_from_maintenance: ['light.selected'] };"
-                "const querySpark = new moduleObj.exports.UixForgeSparkHomeSummary({ forge: queryForge, selectionHass: () => queryForge.hass, queryOnlyEntitySet: (id) => querySets[id] }, { type: 'home-summary', include: [{ $in_entities: 'included_for_maintenance' }], exclude: [{ $in_entities: 'excluded_from_maintenance' }] });"
-                "querySpark.configUpdated(querySpark.config); querySpark.entitySparkResultsChanged();"
-                "const includeCalls = []; const includeForge = { ...forge, setHomeSummaryExclusions: (_owner, ids) => includeCalls.push(ids), refreshHomeSummaryContext: () => {} };"
-                "const includeSpark = new moduleObj.exports.UixForgeSparkHomeSummary({ forge: includeForge }, { type: 'home-summary', include: [] });"
-                "includeSpark.configUpdated(includeSpark.config); hass.states['light.new'] = { state: 'on', attributes: {} }; includeSpark.updated(new Map([['hass', hass]])); includeSpark.updated(new Map([['hass', hass]])); const includeRefreshes = timers.length; timers.at(-1)();"
-                "let unknownQuery; try { const unknown = new moduleObj.exports.UixForgeSparkHomeSummary({ forge: queryForge, selectionHass: () => queryForge.hass, queryOnlyEntitySet: () => { throw new Error(\"uix-forge: home-summary Spark references unknown or ambiguous query-only Entities Spark 'missing'\"); } }, { type: 'home-summary', exclude: [{ $in_entities: 'missing' }] }); unknown.configUpdated(unknown.config); } catch (error) { unknownQuery = error.message; }"
-                "let wrongTarget; try { const invalid = new moduleObj.exports.UixForgeSparkHomeSummary({ forge: { ...forge, forgedElementConfig: { type: 'tile' } } }, { type: 'home-summary' }); invalid.configUpdated(invalid.config); } catch (error) { wrongTarget = error.message; }"
-                "process.stdout.write(JSON.stringify({ calls, queryCalls, queryIds: querySpark.entitySparkIds(), includeCalls, includeRefreshes, unknownQuery, wrongTarget }));"
-            ),
-            str(HOME_SUMMARY_SPARK_TS),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-    )
-
-    result = json.loads(output)
-    assert result["calls"] == [
-        ["set", ["light.hidden"]],
-        ["refresh"],
-        ["clear"],
-    ]
-    assert result["queryCalls"] == [
-        ["light.selected", "light.hidden", "light.other"],
-        ["light.selected", "light.hidden", "light.other"],
-    ]
-    assert result["queryIds"] == ["included_for_maintenance", "excluded_from_maintenance"]
-    assert result["includeRefreshes"] == 1
-    assert result["includeCalls"][-1] == ["light.keep", "light.selected", "light.hidden", "light.other", "light.new"]
-    assert "unknown or ambiguous query-only Entities Spark 'missing'" in result["unknownQuery"]
-    assert "requires a Home Assistant home-summary card" in result["wrongTarget"]
 
 
 def test_query_only_entities_spark_filters_generated_config_entries() -> None:
@@ -510,7 +461,7 @@ def test_entities_spark_generates_and_appends_entity_lists() -> None:
                 " labels: { dashboard_devices: { label_id: 'dashboard_devices', name: 'Dashboard devices' } },"
                 " formatEntityName: (state, parts, options) => parts.map((part) => part.type === 'text' ? part.text : part.type === 'entity' ? state.attributes.friendly_name : part.type).join(options?.separator ?? ' ')"
                 "};"
-                "const maintenance = { type: 'home-overview', maintenance_hidden_entities: ['sensor.keep_visible_elsewhere'] };"
+                "const maintenance = { type: 'home', maintenance_hidden_entities: ['sensor.keep_visible_elsewhere'] };"
                 "const maintenanceResult = moduleObj.exports.applyEntitiesSpark(maintenance, { type: 'entities', path: '/maintenance_hidden_entities', filter: { include: [{ domain: 'browser_mod' }] } }, hass);"
                 "const gridResult = moduleObj.exports.applyEntitiesSpark({ type: 'grid', cards: [] }, { type: 'entities', path: '/cards', element: { type: 'tile' }, filter: { include: [{ label: 'dashboard_devices' }], exclude: [{ state: 'unavailable' }] } }, hass);"
                 "const rowsResult = moduleObj.exports.applyEntitiesSpark({ type: 'custom:fold-entity-row', entities: [{ type: 'divider' }] }, { type: 'entities', path: '/entities', filter: { include: [{ domain: 'light' }, { domain: 'sensor' }] }, sort: [{ method: 'domain', divider: true }, { method: 'entity_id' }] }, hass);"
@@ -527,7 +478,7 @@ def test_entities_spark_generates_and_appends_entity_lists() -> None:
 
     result = json.loads(output)
     assert result["maintenance"] == {
-        "type": "home-overview",
+        "type": "home",
         "maintenance_hidden_entities": ["sensor.keep_visible_elsewhere"],
     }
     assert result["maintenanceResult"]["maintenance_hidden_entities"] == [
@@ -610,7 +561,6 @@ def test_entities_spark_refreshes_once_and_resumes_after_reconnect() -> None:
                 " if (name === '../entity-selection-registries') return { entitySelectionHass: (hass) => hass, selectionRegistryKinds: () => [], loadSelectionRegistries: async () => {}, selectionRegistries: () => ({}), watchSelectionRegistries: () => () => {} };"
                 " if (name === '../../helpers/selecttree') return { selectTree: () => [] };"
                 " if (name === './uix-spark-base') return { UixForgeSparkBase: Spark };"
-                " if (name === '../home-summary-context') return { HomeSummaryContextProjection: class {} };"
                 " if (name.startsWith('./uix-spark-')) return { default: Spark, UixForgeSparkDomEvents: Spark, UixForgeSparkTooltip: Spark, UixForgeSparkAttribute: Spark, UixForgeSparkTileIcon: Spark, UixForgeSparkStateBadge: Spark, UixForgeSparkGrid: Spark, UixForgeSparkSearch: Spark, UixForgeSparkButton: Spark, UixForgeSparkBadge: Spark, UixForgeSparkMap: Spark, UixForgeSparkLock: Spark, UixForgeSparkBackground: Spark, UixForgeSparkTheme: Spark, UixForgeSparkOverlayIcon: Spark, UixForgeSparkMoreInfo: Spark, UixForgeSparkForm: Spark };"
                 " throw new Error(name); }; new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
                 "const calls = []; const forge = { isConnected: true, hass: {}, refreshForgeTemplates: () => calls.push('templates'), refreshForge: (path) => calls.push(path) }; const controller = new moduleObj.exports.UixForgeSparkController(forge); controller.setConfig([{ type: 'entities', path: '/entities' }]);"
@@ -948,7 +898,6 @@ def test_foundry_sparks_not_duplicated() -> None:
                 "  if (name === '../helpers/apply_uix') return { apply_uix: () => {}, buildMacros: () => '', buildBillets: () => '' };"
                 "  if (name === './molds/uix-mold') return { UIX_FORGE_MOLD_CLASSES: {} };"
                 "  if (name === './sparks/uix-spark-controller') return { UixForgeSparkController: class {} };"
-                "  if (name === './home-summary-context') return { HomeSummaryContextProjection: class { setExcluded() {} refresh() {} clear() {} } };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "  if (name === './sparks/uix-spark-controller') return { UixForgeSparkController: class {} };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
@@ -1453,11 +1402,11 @@ def test_uix_forge_preview_update_before_mold_does_not_throw() -> None:
                 "const { UixForge } = moduleObj.exports;"
                 "const forge = new UixForge();"
                 "const errors = [];"
-                "let restoredSummaryContexts = 0; forge.hass = { states: {} }; forge._homeSummaryContext = { refresh: () => restoredSummaryContexts++ };"
+                "forge.hass = { states: {} };"
                 "try { forge.updated(new Map([['hass', undefined]])); } catch (err) { errors.push(String(err)); }"
                 "try { forge.updated(new Map([['preview', undefined]])); } catch (err) { errors.push(String(err)); }"
                 "try { forge.refreshForge(['hidden']); } catch (err) { errors.push(String(err)); }"
-                "process.stdout.write(JSON.stringify({ errors, restoredSummaryContexts }));"
+                "process.stdout.write(JSON.stringify({ errors }));"
             ),
             str(FORGE_TS),
         ],
@@ -1465,7 +1414,7 @@ def test_uix_forge_preview_update_before_mold_does_not_throw() -> None:
         text=True,
     )
 
-    assert json.loads(output) == {"errors": [], "restoredSummaryContexts": 1}
+    assert json.loads(output) == {"errors": []}
 
 
 def test_layered_element_composition_preserves_base_and_disabled_source() -> None:
