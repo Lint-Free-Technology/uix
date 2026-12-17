@@ -1356,9 +1356,8 @@ export class UixForge extends LitElement {
     }
     const templateGeneration = this.invalidateTemplates();
     const { refreshOperation, cancelled } = this.beginTemplateRefresh();
-    let resolved: ResolvedForgeConfig | null;
     try {
-      resolved = this._resolveFoundry({ ...this.config });
+      const resolved = this._resolveFoundry({ ...this.config });
       if (!resolved) {
         this.cancelTemplateRefresh();
         this._refreshForgeTemplatesInFlight = false;
@@ -1366,66 +1365,68 @@ export class UixForge extends LitElement {
       }
       this._resolvedUix = resolved.forge?.uix;
       this._setResolvedLayeredState(resolved);
+      const forgeConfig = { ...resolved.forge };
+      this._macros = forgeConfig.macros;
+      this._billets = forgeConfig.billets;
+      this._templateNestingOpen = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(0, 2) : UIX_FORGE_NESTED_TEMPLATE_OPEN;
+      this._templateNestingClose = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(2) : UIX_FORGE_NESTED_TEMPLATE_CLOSE;
+      const nestedTemplateOpen = this._templateNestingPairs().map(({ open }) => open);
+      this._forgeConfig.nestedTemplateOpen = nestedTemplateOpen;
+      this._forgedElementConfig.nestedTemplateOpen = nestedTemplateOpen;
+      this._layeredOverridesConfig.nestedTemplateOpen = nestedTemplateOpen;
+      delete forgeConfig.type;
+      delete forgeConfig.mold;
+      delete forgeConfig.macros;
+      delete forgeConfig.billets;
+      delete forgeConfig.show_error;
+      delete forgeConfig.delayed_hass;
+      delete forgeConfig.template_nesting;
+      delete forgeConfig.uix;
+      this.forgeConfig = forgeConfig;
+      const elementConfig = { ...resolved.element };
+      if (!this._layeredMode) {
+        if (elementConfig.state_color !== undefined && elementConfig.color === undefined) {
+          elementConfig.color = elementConfig.state_color === true ? "state" : elementConfig.state_color === false ? "none" : undefined;
+          delete elementConfig.state_color;
+        }
+        if ((this.config.color !== undefined || this.config.state_color !== undefined) && !elementConfig.color) {
+          const configStateColorMigrated: string = this.config.state_color === true ? "state" : this.config.state_color === false ? "none" : undefined;
+          elementConfig.color = this.config.color ?? configStateColorMigrated;
+        }
+        if (this.config?.entities !== undefined) {
+          elementConfig.entities = [...this.config.entities, ...(elementConfig.entities ?? [])];
+        }
+        this._applyBlankElementType(elementConfig, forgeConfig);
+      }
+      if (this._layeredMode) {
+        this._layeredElementBaseConfig = _cloneConfigValue(resolved.elementBase);
+        this._setLayeredOverrides(this._layeredElementOverlaySource);
+      } else {
+        this._clearLayeredConfig();
+        this.forgedElementConfig = elementConfig;
+      }
+      const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
+      const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
+      void Promise.race([
+        templatesBound.then(() => true),
+        cancelled.then(() => false),
+      ]).then((templatesReady) => {
+        if (!templatesReady || !this.isTemplateGenerationCurrent(templateGeneration)) return;
+        this.templatesReady = true;
+        this.refreshForge([]);
+      }, (err) => {
+        if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
+        console.error("UIX Forge: Error refreshing forge templates:", err);
+        this._initializationFailed = true;
+        this._mold.refresh(["hidden"]);
+      }).then(() => this.completeTemplateRefresh(refreshOperation));
     } catch (err) {
       this.cancelTemplateRefresh();
       this._refreshForgeTemplatesInFlight = false;
+      this._initializationFailed = true;
+      this._mold?.refresh(["hidden"]);
       throw err;
     }
-    const forgeConfig = { ...resolved.forge };
-    this._macros = forgeConfig.macros;
-    this._billets = forgeConfig.billets;
-    this._templateNestingOpen = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(0, 2) : UIX_FORGE_NESTED_TEMPLATE_OPEN;
-    this._templateNestingClose = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(2) : UIX_FORGE_NESTED_TEMPLATE_CLOSE;
-    const nestedTemplateOpen = this._templateNestingPairs().map(({ open }) => open);
-    this._forgeConfig.nestedTemplateOpen = nestedTemplateOpen;
-    this._forgedElementConfig.nestedTemplateOpen = nestedTemplateOpen;
-    this._layeredOverridesConfig.nestedTemplateOpen = nestedTemplateOpen;
-    delete forgeConfig.type;
-    delete forgeConfig.mold;
-    delete forgeConfig.macros;
-    delete forgeConfig.billets;
-    delete forgeConfig.show_error;
-    delete forgeConfig.delayed_hass;
-    delete forgeConfig.template_nesting;
-    delete forgeConfig.uix;
-    this.forgeConfig = forgeConfig;
-    const elementConfig = { ...resolved.element };
-    if (!this._layeredMode) {
-      if (elementConfig.state_color !== undefined && elementConfig.color === undefined) {
-        elementConfig.color = elementConfig.state_color === true ? "state" : elementConfig.state_color === false ? "none" : undefined;
-        delete elementConfig.state_color;
-      }
-      if ((this.config.color !== undefined || this.config.state_color !== undefined) && !elementConfig.color) {
-        const configStateColorMigrated: string = this.config.state_color === true ? "state" : this.config.state_color === false ? "none" : undefined;
-        elementConfig.color = this.config.color ?? configStateColorMigrated;
-      }
-      if (this.config?.entities !== undefined) {
-        elementConfig.entities = [...this.config.entities, ...(elementConfig.entities ?? [])];
-      }
-      this._applyBlankElementType(elementConfig, forgeConfig);
-    }
-    if (this._layeredMode) {
-      this._layeredElementBaseConfig = _cloneConfigValue(resolved.elementBase);
-      this._setLayeredOverrides(this._layeredElementOverlaySource);
-    } else {
-      this._clearLayeredConfig();
-      this.forgedElementConfig = elementConfig;
-    }
-    const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
-    const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
-    void Promise.race([
-      templatesBound.then(() => true),
-      cancelled.then(() => false),
-    ]).then((templatesReady) => {
-      if (!templatesReady || !this.isTemplateGenerationCurrent(templateGeneration)) return;
-      this.templatesReady = true;
-      this.refreshForge([]);
-    }, (err) => {
-      if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
-      console.error("UIX Forge: Error refreshing forge templates:", err);
-      this._initializationFailed = true;
-      this._mold.refresh(["hidden"]);
-    }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
   refreshForge(path: UixForgeConfigPath) {

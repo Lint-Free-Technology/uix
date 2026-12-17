@@ -99,3 +99,34 @@ grid._forgeConfig.config.grid_options = '{"rows":4,"columns":12}';
 assert.deepEqual(grid.getGridOptions(), { rows: 4, columns: 12 });
 grid._forgeConfig.config.grid_options = "{{ unresolved }}";
 assert.deepEqual(grid.getGridOptions(), { rows: 2, columns: 6 });
+
+for (const failure of ["foundry", "layered"]) {
+  const failing = makeForge();
+  failing.config = {};
+  failing.forgedElement = { hidden: false };
+  failing.templatesReady = true;
+  const loadingEvents = [];
+  let visibilityUpdates = 0;
+  failing._mold.refresh = (path) => {
+    assert.deepEqual(path, ["hidden"]);
+    visibilityUpdates++;
+  };
+  failing.addEventListener("skeleton-loading", (event) => loadingEvents.push(event.detail.loading));
+  failing.invalidateTemplates = () => {
+    failing.templatesReady = false;
+    failing.controllers[0].hostUpdated();
+    return 1;
+  };
+  failing._resolveFoundry = () => {
+    if (failure === "foundry") throw new Error("invalid foundry");
+    return { forge: {}, element: {} };
+  };
+  failing._setResolvedLayeredState = () => { throw new Error("invalid layered config"); };
+  assert.throws(() => failing.refreshForgeTemplates(), /invalid/);
+  assert.equal(failing._initializationFailed, true, `${failure} marks failure`);
+  assert.equal(failing._refreshForgeTemplatesInFlight, false, `${failure} cancels refresh`);
+  assert.equal(failing.hidden, true, `${failure} updates visibility`);
+  assert.equal(visibilityUpdates, 1, `${failure} notifies parent`);
+  failing.controllers[0].hostUpdated();
+  assert.deepEqual(loadingEvents, [true, false], `${failure} ends overlay loading`);
+}
