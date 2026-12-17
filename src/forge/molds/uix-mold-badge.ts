@@ -1,15 +1,16 @@
 import { HuiBadge, UixForgeConfigPath } from "../uix-forge-types";
 import { UixForgeMoldBase } from "./uix-mold-base";
+import { badgePreview } from "./badge-preview";
 
 export class UixForgeMoldBadge extends UixForgeMoldBase {
   type = "badge";
 
   connectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
   }
 
   disconnectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
   }
   
   isError(): boolean {
@@ -27,6 +28,6 @@ export class UixForgeMoldBadge extends UixForgeMoldBase {
   }
 
   isPreview(): boolean {
-    return (this.forge.parentElement as HuiBadge)?.preview || false;
+    return badgePreview(this.forge);
   }
 }
