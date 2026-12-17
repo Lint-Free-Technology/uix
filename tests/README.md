@@ -28,7 +28,7 @@ All commands should be run from the **repository root**.
 The VS Code **pytest: All tests** task runs smoke, feature, and visual scenario tests in that order. It stops if smoke or feature tests fail. The **pytest: All tests (Update)** task runs the same stages and updates visual snapshots in the final stage.
 
 ```bash
-pytest @tests/smoke.txt && pytest @tests/feature.txt && pytest tests/visual/test_scenarios.py
+pytest tests/smoke && pytest tests/feature && pytest tests/visual/test_scenarios.py
 ```
 
 Documentation image generation and the documentation audit have separate tasks and are not included in these suites.
@@ -38,7 +38,7 @@ Documentation image generation and the documentation audit have separate tasks a
 Smoke tests check basic startup and essential compatibility. Run them with:
 
 ```bash
-pytest @tests/smoke.txt
+pytest tests/smoke
 # or:
 make smoke
 ```
@@ -48,14 +48,14 @@ make smoke
 Feature tests cover specific behavior, regressions, and integration. Run them with:
 
 ```bash
-pytest @tests/feature.txt
+pytest tests/feature
 # or:
 make feature
 ```
 
-The suite lists are maintained in [`smoke.txt`](smoke.txt) and [`feature.txt`](feature.txt), with one test module per line relative to the repository root. Add every new Python test module to exactly one list. The scenario runner and documentation-only runners have separate tasks and are excluded. The smoke suite checks that the lists contain all other Python test modules exactly once.
+Place each new Python test module in [`tests/smoke/`](smoke/) or [`tests/feature/`](feature/). The scenario runner and documentation-only runners have separate tasks. The smoke suite checks that other Python test modules are in one of the suite folders.
 
-The manifests use pytest's [argument-file support](https://docs.pytest.org/en/stable/how-to/usage.html#read-arguments-from-file) (pytest 8.2+, included in the test dependencies). Additional filters work as usual, for example `pytest @tests/feature.txt -k forge`.
+Additional filters work as usual, for example `pytest tests/feature -k forge`.
 
 Both suites include browser or Home Assistant checks. Source `.ha_env` first to reuse a persistent Home Assistant instance, as described below.
 
@@ -84,7 +84,7 @@ pytest tests/visual/test_scenarios.py -k forge
 ### Pin a specific HA version
 
 ```bash
-HA_VERSION=2024.6.0 pytest @tests/feature.txt
+HA_VERSION=2024.6.0 pytest tests/feature
 ```
 
 By default, the harness reads `tests/HA_VERSION`. To change the default version
@@ -142,8 +142,8 @@ end of the session — it keeps running until you press Ctrl-C in Terminal 1.
 ```
 tests/
 ├── conftest.py                       # Session-scoped HA container + Lovelace dashboard fixtures
-├── smoke.txt                         # Startup and compatibility smoke suite
-├── feature.txt                       # Feature and regression suite
+├── smoke/                            # Startup and compatibility smoke suite
+├── feature/                          # Feature and regression suite
 ├── test_doc_audit.py                 # Doc-image audit — checks all PNG/GIF refs are tracked
 ├── doc-image-audit-exclusions.txt    # Paths excluded from the audit (hand-crafted images)
 ├── ha-config/

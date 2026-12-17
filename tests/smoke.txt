@@ -1,3 +1,0 @@
-tests/test_suite_manifest.py
-tests/test_webawesome_compatibility.py
-tests/visual/test_uix_styling.py

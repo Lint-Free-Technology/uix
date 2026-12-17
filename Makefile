@@ -25,13 +25,13 @@
 ha_up ha-tests-up:
 	HA_VERSION="$$(awk 'NF && $$1 !~ /^#/ { print; exit }' tests/HA_VERSION 2>/dev/null || true)"; HA_VERSION="$${HA_VERSION:-stable}" HA_CONFIG_PATH=tests/ha-config HA_CUSTOM_COMPONENTS_PATH=custom_components HA_SETUP_INTEGRATION=uix HA_PLUGINS_YAML=tests/plugins.yaml python -m ha_testcontainer.ha_server
 
-# Shared selection used by VS Code and direct pytest invocations.
+# Shared suite folders used by VS Code and direct pytest invocations.
 # Source .ha_env first to reuse a persistent Home Assistant instance.
 smoke:
-	pytest @tests/smoke.txt
+	pytest tests/smoke
 
 feature:
-	pytest @tests/feature.txt
+	pytest tests/feature
 
 # Run the doc-image test suite.  Missing images are created automatically;
 # existing images are verified against the current rendered output.
