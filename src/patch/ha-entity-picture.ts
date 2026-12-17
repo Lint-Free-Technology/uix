@@ -2,6 +2,7 @@ import { apply_uix, ModdedElement } from "../helpers/apply_uix";
 import { patch_element, patch_getter } from "../helpers/patch_function";
 import { nextAnimationFrame, UIX_PATCH_DEBOUNCE_MS } from "../helpers/raf";
 import { Uix } from "../uix";
+import { readMediaSourceCssValue } from "../helpers/theme-media-source";
 
 /*
 Patch badge/marker elements to consider the following variable:
@@ -231,6 +232,7 @@ const updateImageDebounced = (el) => {
   if (el._uixImageForEntityDebounce) return;
   el._uixImageForEntityDebounce = setTimeout(() => {
     el._uixImageForEntityDebounce = undefined;
+    if (!el.isConnected) return;
     el._uixImagePending = true;
     try {
       updateImage(el);
@@ -255,12 +257,24 @@ const updateImage = (el: any): void => {
       }
     }
   }
+  imagePath = readMediaSourceCssValue(imagePath);
   const imageUrl = imagePath ? (document.querySelector("home-assistant") as any)?.hass?.hassUrl(imagePath) : null;
   applyImage(el, imageUrl);
   cacheMapImageOverride(el, imageUrl);
 };
 
 const bindUix = async (el: any) => {
+  if (!el.isConnected) return;
+  const coordinator = (window as any).uixCoordinator;
+  el._uixMediaSourceCallback ??= () => updateImageDebounced(el);
+  coordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback);
+  if (!el._uixMediaSourceLifecycle && typeof el.addController === "function") {
+    el._uixMediaSourceLifecycle = {
+      hostConnected: () => (window as any).uixCoordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback),
+      hostDisconnected: () => disconnectImage(el),
+    };
+    el.addController(el._uixMediaSourceLifecycle);
+  }
   // Coalesce: if a bindUix run is already in progress for this element, skip
   if (el._bindUixPending) return;
   el._bindUixPending = true;
@@ -268,9 +282,13 @@ const bindUix = async (el: any) => {
     // Wait for next animation frame before computing styles: batches reflow reads
     await nextAnimationFrame();
 
+    if (!el.isConnected) return;
+
     updateImage(el);
     el._boundUixImage = el._boundUixImage ?? new Set();
     const newUix = await findParentUix(el);
+
+    if (!el.isConnected) return;
 
     for (const uix of newUix) {
       if (el._boundUixImage.has(uix)) continue;
@@ -282,7 +300,7 @@ const bindUix = async (el: any) => {
         try {
           await uix.updateComplete;
           await nextAnimationFrame();
-          updateImage(el);
+          if (el.isConnected) updateImage(el);
         } finally {
           el._uixImagePending = false;
         }
@@ -294,11 +312,18 @@ const bindUix = async (el: any) => {
   }
 
   // Find uix elements created later, increased interval
-  if (el.uix_image_retries < 5) {
+  if (el.isConnected && el.uix_image_retries < 5) {
     el.uix_image_retries++;
     window.setTimeout(() => bindUix(el), 250 * el.uix_image_retries);
   }
 };
+
+function disconnectImage(el: any): void {
+  (window as any).uixCoordinator?._unregisterMediaSourceImageCallback?.(el);
+  clearTimeout(el._bindUixDebounce);
+  clearTimeout(el._uixImageForEntityDebounce);
+  el._uixImageForEntityDebounce = undefined;
+}
 
 @patch_element("ha-entity-marker", (cls) => {
   patch_getter(
