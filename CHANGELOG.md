@@ -1,3 +1,10 @@
+## [10.1.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.0...v10.1.0-beta.1) (2026-12-17)
+
+
+### ⭐ New Features
+
+* Theme based media-source resolution and signing providing a usable CSS var for resolved media-source. Templates supported. Lifecycle updates pushed to UIX view background and image for entities allowing media-source CSS vars to be used in those UIX styling options. ([#804](https://github.com/Lint-Free-Technology/uix/issues/804)) ([92154b2](https://github.com/Lint-Free-Technology/uix/commit/92154b20c3d3f448de9e26deff404698f1fcb5ee))
+
 ## [10.1.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0-beta.0) (2026-12-15)
 
 
