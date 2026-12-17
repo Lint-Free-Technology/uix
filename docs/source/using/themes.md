@@ -356,6 +356,9 @@ UIX starts loading fonts without waiting to apply styles. Identical entries are 
 
 ## Media sources
 
+!!! info
+    Media sources available in 10.1.0-beta.1
+
 Use `uix-media-source` to resolve named Home Assistant media sources into CSS variables. The outer value is a YAML string containing a mapping. Each entry is either a media-source ID, a template returning one, or a mapping with `template` and an optional `refresh` interval.
 
 ```yaml
