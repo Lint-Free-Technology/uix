@@ -23,10 +23,11 @@ UIX Broker to react to a specific element becoming available or restyling.
     - Base CSS styles via `:host { }` or card styles via `ha-card { }`.
 
 ```console
-hui-card           ⇐ UIX patches here
-  ↳ tile           ⇐ this is `:host` for UIX and where UIX `class` is set
-    ↳ shadowRoot   ⇐ UIX applies here, `ha-card` is in light DOM
-      ↳ ha-card    ⇐ UIX v4 also patches here but ignores due to known standard structure
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ tile                  ⇐ this is `:host` for UIX and where UIX `class` is set
+      ↳ shadowRoot          ⇐ UIX applies here, `ha-card` is in light DOM
+        ↳ ha-card           ⇐ UIX also patches here but ignores due to known standard structure
 ```
 
 ## Custom card structure - button-card as an example
