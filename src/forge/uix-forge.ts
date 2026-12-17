@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, PropertyValues } from "lit";
+import { html, LitElement, nothing, PropertyValues, ReactiveController } from "lit";
 import { 
   getNestedTemplateRawDelimiters, 
   HuiBadge, 
@@ -7,6 +7,7 @@ import {
   LovelaceElement, 
   UIX_FORGE_ALLOWED_CONFIG_KEYS, 
   UIX_FORGE_DEFAULT_TEMPLATE_VALUE, 
+  UIX_FORGE_DEFAULT_GRID_OPTIONS,
   UIX_FORGE_FORGE_MOLDS, 
   UIX_FORGE_NESTED_TEMPLATE_CLOSE, 
   UIX_FORGE_NESTED_TEMPLATE_OPEN, 
@@ -400,6 +401,39 @@ function forgeStubConfig(
   };
 }
 
+// Home Assistant's overlay owns the skeleton and its transition. Keep the
+// release callback so a disconnected Forge cannot leave that overlay loading.
+class ForgeSkeletonLoadingController implements ReactiveController {
+  private loading = false;
+  private release?: () => void;
+
+  constructor(private host: UixForge) {
+    host.addController(this);
+  }
+
+  hostConnected() {
+    if (this.loading) this.announce(true);
+  }
+
+  hostDisconnected() {
+    this.release?.();
+    this.release = undefined;
+  }
+
+  hostUpdated() {
+    const loading = this.host.isSkeletonLoading;
+    if (loading === this.loading) return;
+    this.loading = loading;
+    this.announce(loading);
+  }
+
+  private announce(loading: boolean) {
+    const detail: { loading: boolean; release?: () => void } = { loading };
+    this.host.dispatchEvent(new CustomEvent("skeleton-loading", { detail, bubbles: true, composed: true }));
+    this.release = loading ? detail.release : undefined;
+  }
+}
+
 export class UixForge extends LitElement {
   @property({attribute: false}) hass: any;
   @property({attribute: false}) preview: boolean;
@@ -413,6 +447,7 @@ export class UixForge extends LitElement {
   @state() config: UixForgeConfig;
   @state() forgedElement: LovelaceElement;
   @state() templatesReady: boolean;
+  @state() private _initializationFailed = false;
   private _mold: UixForgeMold;
   private _macros: UixMacroConfig;
   private _billets: Record<string, any>;
@@ -451,6 +486,7 @@ export class UixForge extends LitElement {
       this._forgedElementConfig = new UixForgeConfigBuilder(this.refreshForgedElement.bind(this));
       this._layeredOverridesConfig = new UixForgeConfigBuilder(this._refreshLayeredForgedElement.bind(this));
       this._sparkController = new UixForgeSparkController(this);
+      new ForgeSkeletonLoadingController(this);
   }
 
   public static getStubConfig(): UixForgeConfig {
@@ -746,19 +782,24 @@ export class UixForge extends LitElement {
     this.invalidateTemplates();
     this.config = config;
 
-    const resolved = this._resolveFoundry(config);
-    if (!resolved) {
-      // Foundry not yet available – defer until foundries are loaded
-      if (!this._foundryUpdateListener) {
-        this._foundryUpdateListener = () => this._onFoundryUpdate();
-        window.addEventListener("uix-foundries-updated", this._foundryUpdateListener);
+    try {
+      const resolved = this._resolveFoundry(config);
+      if (!resolved) {
+        // Foundry not yet available – defer until foundries are loaded
+        if (!this._foundryUpdateListener) {
+          this._foundryUpdateListener = () => this._onFoundryUpdate();
+          window.addEventListener("uix-foundries-updated", this._foundryUpdateListener);
+        }
+        return;
       }
-      return;
+
+      this._resolvedUix = resolved.forge?.uix;
+      this._applyResolvedConfig(resolved);
+    } catch (err) {
+      this._initializationFailed = true;
+      this._mold?.refresh(["hidden"]);
+      throw err;
     }
-
-    this._resolvedUix = resolved.forge?.uix;
-
-    this._applyResolvedConfig(resolved);
   }
 
   private _setResolvedLayeredState(resolved: ResolvedForgeConfig): void {
@@ -773,6 +814,7 @@ export class UixForge extends LitElement {
   }
 
   private _applyResolvedConfig(resolved: ResolvedForgeConfig) {
+    this._initializationFailed = false;
     const { forge: resolvedForge, element: resolvedElement, elementBase: resolvedElementBase, hasElementBase } = resolved;
     if (!resolvedForge || Object.keys(resolvedForge).length === 0) {
       throw new Error("uix-forge: forge config is required (not provided locally or via foundry)");
@@ -854,6 +896,12 @@ export class UixForge extends LitElement {
     const templateGeneration = this._templateGeneration;
     const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
     const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
+    // Foundry resolution can complete after the initial Lit update. Its mold
+    // and Forge config are not reactive, so request the placeholder explicitly.
+    if (this.isSkeletonLoading) {
+      this.requestUpdate();
+      this._mold.refresh(["hidden"]);
+    }
     void Promise.race([
       templatesBound.then(() => true),
       cancelled.then(() => false),
@@ -865,7 +913,10 @@ export class UixForge extends LitElement {
       this.templatesReady = true;
       this.refreshForge([]);
     }, (err) => {
+      if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
       console.error("UIX Forge: Error applying forge config:", err);
+      this._initializationFailed = true;
+      this._mold.refresh(["hidden"]);
     }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
@@ -937,10 +988,19 @@ export class UixForge extends LitElement {
     this._forgeConfig.config = config;
   }
 
+  // Do not show a skeleton while visibility may be hidden or unresolved.
+  // When an element already exists, the overlay can derive its skeleton.
+  get isSkeletonLoading(): boolean {
+    return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady && !this._initializationFailed &&
+      !this.forgedElement?.hidden && !this._mold.hidden() &&
+      (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
+      !!customElements.get("ha-skeleton");
+  }
+
   get hidden() {
     if (!this._mold) return true;
     if (this._mold.isPreview()) return false;
-    if (!this.templatesReady) return true;
+    if (!this.templatesReady) return !this.isSkeletonLoading;
     if (this.forgedElement?.hidden) return true;
     let error = false;
     error = this._mold.isError();
@@ -957,7 +1017,38 @@ export class UixForge extends LitElement {
   }
 
   public getGridOptions() {
-    return this._mold ? this._mold.getGridOptions() : {};
+    if (!this._mold) return {};
+    const cardPlacement = ["card", "badge_as_card", "row_as_card"].includes(this._mold.type);
+    const configured = this.forgeConfig?.grid_options;
+    if (!cardPlacement || configured === undefined || configured === null) {
+      return this._mold.getGridOptions();
+    }
+
+    // A whole-value template can produce a JSON object. Until it resolves,
+    // use the same default as a Forge without a wrapped card.
+    let options = configured;
+    if (typeof options === "string") {
+      try { options = JSON.parse(options); } catch (_error) { return UIX_FORGE_DEFAULT_GRID_OPTIONS; }
+    }
+    if (!options || typeof options !== "object" || Array.isArray(options)) return UIX_FORGE_DEFAULT_GRID_OPTIONS;
+
+    const result: Record<string, number | string> = {};
+    for (const key of ["rows", "columns", "min_rows", "max_rows", "min_columns", "max_columns"]) {
+      if (!(key in options)) continue;
+      const value = options[key];
+      if ((key === "rows" && value === "auto") || (key === "columns" && value === "full")) {
+        result[key] = value;
+        continue;
+      }
+      const numeric = typeof value === "number" ? value :
+        typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
+      if (Number.isSafeInteger(numeric) && numeric > 0) {
+        result[key] = numeric;
+      } else if (key === "rows" || key === "columns") {
+        result[key] = UIX_FORGE_DEFAULT_GRID_OPTIONS[key];
+      }
+    }
+    return result;
   }
 
   public async computeCardSize() {
@@ -1061,12 +1152,14 @@ export class UixForge extends LitElement {
     if (!this.config) return;
     // If the forge was waiting for foundry to load initially, complete setup now
     if (!this._mold) {
-      const resolved = this._resolveFoundry({ ...this.config });
-      if (!resolved) return;
-      this._resolvedUix = resolved.forge?.uix;
       try {
+        const resolved = this._resolveFoundry({ ...this.config });
+        if (!resolved) return;
+        this._resolvedUix = resolved.forge?.uix;
         this._applyResolvedConfig(resolved);
       } catch (err) {
+        this._initializationFailed = true;
+        this._mold?.refresh(["hidden"]);
         console.error("UIX Forge: Error applying foundry config:", err);
       }
       return;
@@ -1170,6 +1263,11 @@ export class UixForge extends LitElement {
             opaque = parsed.opaque;
           }
           base.nested = { keys: currentPath, value: res, opaque };
+          // The section grid must re-read a grid template even while other
+          // Forge templates are still loading and there is no wrapped card.
+          if (base === this._forgeConfig && currentPath[0] === "grid_options" && this.isSkeletonLoading) {
+            this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+          }
           // A layered overlay is composed separately from its template builder.
           // Recompose as soon as an overlay value arrives, including during the
           // initial binding pass before templatesReady becomes true.
@@ -1257,6 +1355,7 @@ export class UixForge extends LitElement {
   }
 
   refreshForgeTemplates() {
+    this._initializationFailed = false;
     if (this._refreshForgeTemplatesInFlight) {
       this._refreshForgeTemplatesPending = true;
       this.invalidateTemplates();
@@ -1264,9 +1363,8 @@ export class UixForge extends LitElement {
     }
     const templateGeneration = this.invalidateTemplates();
     const { refreshOperation, cancelled } = this.beginTemplateRefresh();
-    let resolved: ResolvedForgeConfig | null;
     try {
-      resolved = this._resolveFoundry({ ...this.config });
+      const resolved = this._resolveFoundry({ ...this.config });
       if (!resolved) {
         this.cancelTemplateRefresh();
         this._refreshForgeTemplatesInFlight = false;
@@ -1274,63 +1372,68 @@ export class UixForge extends LitElement {
       }
       this._resolvedUix = resolved.forge?.uix;
       this._setResolvedLayeredState(resolved);
+      const forgeConfig = { ...resolved.forge };
+      this._macros = forgeConfig.macros;
+      this._billets = forgeConfig.billets;
+      this._templateNestingOpen = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(0, 2) : UIX_FORGE_NESTED_TEMPLATE_OPEN;
+      this._templateNestingClose = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(2) : UIX_FORGE_NESTED_TEMPLATE_CLOSE;
+      const nestedTemplateOpen = this._templateNestingPairs().map(({ open }) => open);
+      this._forgeConfig.nestedTemplateOpen = nestedTemplateOpen;
+      this._forgedElementConfig.nestedTemplateOpen = nestedTemplateOpen;
+      this._layeredOverridesConfig.nestedTemplateOpen = nestedTemplateOpen;
+      delete forgeConfig.type;
+      delete forgeConfig.mold;
+      delete forgeConfig.macros;
+      delete forgeConfig.billets;
+      delete forgeConfig.show_error;
+      delete forgeConfig.delayed_hass;
+      delete forgeConfig.template_nesting;
+      delete forgeConfig.uix;
+      this.forgeConfig = forgeConfig;
+      const elementConfig = { ...resolved.element };
+      if (!this._layeredMode) {
+        if (elementConfig.state_color !== undefined && elementConfig.color === undefined) {
+          elementConfig.color = elementConfig.state_color === true ? "state" : elementConfig.state_color === false ? "none" : undefined;
+          delete elementConfig.state_color;
+        }
+        if ((this.config.color !== undefined || this.config.state_color !== undefined) && !elementConfig.color) {
+          const configStateColorMigrated: string = this.config.state_color === true ? "state" : this.config.state_color === false ? "none" : undefined;
+          elementConfig.color = this.config.color ?? configStateColorMigrated;
+        }
+        if (this.config?.entities !== undefined) {
+          elementConfig.entities = [...this.config.entities, ...(elementConfig.entities ?? [])];
+        }
+        this._applyBlankElementType(elementConfig, forgeConfig);
+      }
+      if (this._layeredMode) {
+        this._layeredElementBaseConfig = _cloneConfigValue(resolved.elementBase);
+        this._setLayeredOverrides(this._layeredElementOverlaySource);
+      } else {
+        this._clearLayeredConfig();
+        this.forgedElementConfig = elementConfig;
+      }
+      const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
+      const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
+      void Promise.race([
+        templatesBound.then(() => true),
+        cancelled.then(() => false),
+      ]).then((templatesReady) => {
+        if (!templatesReady || !this.isTemplateGenerationCurrent(templateGeneration)) return;
+        this.templatesReady = true;
+        this.refreshForge([]);
+      }, (err) => {
+        if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
+        console.error("UIX Forge: Error refreshing forge templates:", err);
+        this._initializationFailed = true;
+        this._mold.refresh(["hidden"]);
+      }).then(() => this.completeTemplateRefresh(refreshOperation));
     } catch (err) {
       this.cancelTemplateRefresh();
       this._refreshForgeTemplatesInFlight = false;
+      this._initializationFailed = true;
+      this._mold?.refresh(["hidden"]);
       throw err;
     }
-    const forgeConfig = { ...resolved.forge };
-    this._macros = forgeConfig.macros;
-    this._billets = forgeConfig.billets;
-    this._templateNestingOpen = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(0, 2) : UIX_FORGE_NESTED_TEMPLATE_OPEN;
-    this._templateNestingClose = forgeConfig.template_nesting ? forgeConfig.template_nesting.slice(2) : UIX_FORGE_NESTED_TEMPLATE_CLOSE;
-    const nestedTemplateOpen = this._templateNestingPairs().map(({ open }) => open);
-    this._forgeConfig.nestedTemplateOpen = nestedTemplateOpen;
-    this._forgedElementConfig.nestedTemplateOpen = nestedTemplateOpen;
-    this._layeredOverridesConfig.nestedTemplateOpen = nestedTemplateOpen;
-    delete forgeConfig.type;
-    delete forgeConfig.mold;
-    delete forgeConfig.macros;
-    delete forgeConfig.billets;
-    delete forgeConfig.show_error;
-    delete forgeConfig.delayed_hass;
-    delete forgeConfig.template_nesting;
-    delete forgeConfig.uix;
-    this.forgeConfig = forgeConfig;
-    const elementConfig = { ...resolved.element };
-    if (!this._layeredMode) {
-      if (elementConfig.state_color !== undefined && elementConfig.color === undefined) {
-        elementConfig.color = elementConfig.state_color === true ? "state" : elementConfig.state_color === false ? "none" : undefined;
-        delete elementConfig.state_color;
-      }
-      if ((this.config.color !== undefined || this.config.state_color !== undefined) && !elementConfig.color) {
-        const configStateColorMigrated: string = this.config.state_color === true ? "state" : this.config.state_color === false ? "none" : undefined;
-        elementConfig.color = this.config.color ?? configStateColorMigrated;
-      }
-      if (this.config?.entities !== undefined) {
-        elementConfig.entities = [...this.config.entities, ...(elementConfig.entities ?? [])];
-      }
-      this._applyBlankElementType(elementConfig, forgeConfig);
-    }
-    if (this._layeredMode) {
-      this._layeredElementBaseConfig = _cloneConfigValue(resolved.elementBase);
-      this._setLayeredOverrides(this._layeredElementOverlaySource);
-    } else {
-      this._clearLayeredConfig();
-      this.forgedElementConfig = elementConfig;
-    }
-    const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
-    const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
-    void Promise.race([
-      templatesBound.then(() => true),
-      cancelled.then(() => false),
-    ]).then((templatesReady) => {
-      if (!templatesReady || !this.isTemplateGenerationCurrent(templateGeneration)) return;
-      this.templatesReady = true;
-      this.refreshForge([]);
-    }, (err) => {
-      console.error("UIX Forge: Error refreshing forge templates:", err);
-    }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
   refreshForge(path: UixForgeConfigPath) {
@@ -1681,6 +1784,31 @@ export class UixForge extends LitElement {
   }
 
   protected render() {
+    if (this.isSkeletonLoading && !this.forgedElement) {
+      if (["badge", "card_as_badge", "row_as_badge"].includes(this._mold.type)) {
+        return html`
+          <div class="forge-loading-badge" data-skeleton="none"></div>
+          <style>
+            :host { display: inline-block; }
+            .forge-loading-badge {
+              width: calc(var(--ha-badge-size, 36px) * 3);
+              height: var(--ha-badge-size, 36px);
+            }
+          </style>
+        `;
+      }
+      return html`
+        <div class="forge-loading" data-skeleton="none"></div>
+        <style>
+          :host { display: block; height: 100%; }
+          .forge-loading {
+            width: 100%;
+            height: 100%;
+            min-height: var(--row-height, var(--ha-section-grid-row-height, 56px));
+          }
+        </style>
+      `;
+    }
     return this.forgedElement ? 
       html`
       ${this.forgedElement}
