@@ -782,19 +782,24 @@ export class UixForge extends LitElement {
     this.invalidateTemplates();
     this.config = config;
 
-    const resolved = this._resolveFoundry(config);
-    if (!resolved) {
-      // Foundry not yet available – defer until foundries are loaded
-      if (!this._foundryUpdateListener) {
-        this._foundryUpdateListener = () => this._onFoundryUpdate();
-        window.addEventListener("uix-foundries-updated", this._foundryUpdateListener);
+    try {
+      const resolved = this._resolveFoundry(config);
+      if (!resolved) {
+        // Foundry not yet available – defer until foundries are loaded
+        if (!this._foundryUpdateListener) {
+          this._foundryUpdateListener = () => this._onFoundryUpdate();
+          window.addEventListener("uix-foundries-updated", this._foundryUpdateListener);
+        }
+        return;
       }
-      return;
+
+      this._resolvedUix = resolved.forge?.uix;
+      this._applyResolvedConfig(resolved);
+    } catch (err) {
+      this._initializationFailed = true;
+      this._mold?.refresh(["hidden"]);
+      throw err;
     }
-
-    this._resolvedUix = resolved.forge?.uix;
-
-    this._applyResolvedConfig(resolved);
   }
 
   private _setResolvedLayeredState(resolved: ResolvedForgeConfig): void {
@@ -1147,12 +1152,14 @@ export class UixForge extends LitElement {
     if (!this.config) return;
     // If the forge was waiting for foundry to load initially, complete setup now
     if (!this._mold) {
-      const resolved = this._resolveFoundry({ ...this.config });
-      if (!resolved) return;
-      this._resolvedUix = resolved.forge?.uix;
       try {
+        const resolved = this._resolveFoundry({ ...this.config });
+        if (!resolved) return;
+        this._resolvedUix = resolved.forge?.uix;
         this._applyResolvedConfig(resolved);
       } catch (err) {
+        this._initializationFailed = true;
+        this._mold?.refresh(["hidden"]);
         console.error("UIX Forge: Error applying foundry config:", err);
       }
       return;

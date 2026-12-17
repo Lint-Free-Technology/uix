@@ -23,6 +23,7 @@ function mockRequire(name) {
   if (name === "lit/decorators.js") return { property: () => () => {}, state: () => () => {} };
   if (name === "./uix-forge-types") return {
     UIX_FORGE_TYPE: "uix-forge", UixForgeConfigBuilder: Builder,
+    UIX_FORGE_ALLOWED_CONFIG_KEYS: ["type", "forge", "element"],
     UIX_FORGE_DEFAULT_GRID_OPTIONS: { rows: 2, columns: 6 },
   };
   if (name === "../helpers/hass") return {};
@@ -86,7 +87,7 @@ controller.hostConnected();
 assert.equal(seen.length, 2, "reconnect announces to the new overlay");
 forge.templatesReady = true;
 controller.hostUpdated();
-assert.deepEqual(seen.at(-1), { loading: false, bubbles: true, composed: true });
+assert.deepEqual(seen[seen.length - 1], { loading: false, bubbles: true, composed: true });
 controller.hostDisconnected();
 assert.equal(releases, 1, "completed loads do not release twice");
 
@@ -129,4 +130,46 @@ for (const failure of ["foundry", "layered"]) {
   assert.equal(visibilityUpdates, 1, `${failure} notifies parent`);
   failing.controllers[0].hostUpdated();
   assert.deepEqual(loadingEvents, [true, false], `${failure} ends overlay loading`);
+}
+
+for (const failure of ["foundry", "config"]) {
+  const failing = makeForge();
+  failing.forgedElement = { hidden: false };
+  failing.templatesReady = true;
+  const loadingEvents = [];
+  let visibilityUpdates = 0;
+  failing._mold.refresh = () => visibilityUpdates++;
+  failing.addEventListener("skeleton-loading", (event) => loadingEvents.push(event.detail.loading));
+  failing.invalidateTemplates = () => {
+    failing.templatesReady = false;
+    failing.controllers[0].hostUpdated();
+  };
+  failing._resolveFoundry = () => {
+    if (failure === "foundry") throw new Error("invalid foundry");
+    return { forge: { mold: "card" } };
+  };
+  failing._applyResolvedConfig = () => { throw new Error("invalid config"); };
+  assert.throws(() => failing.setConfig({ type: "custom:uix-forge", forge: { mold: "card" } }), /invalid/);
+  assert.equal(failing._initializationFailed, true, `${failure} marks reconfiguration failure`);
+  assert.equal(failing.hidden, true, `${failure} hides failed reconfiguration`);
+  assert.equal(visibilityUpdates, 1, `${failure} notifies parent`);
+  failing.controllers[0].hostUpdated();
+  assert.deepEqual(loadingEvents, [true, false], `${failure} releases overlay after reconfiguration`);
+}
+
+{
+  const failing = makeForge();
+  failing.config = { foundry: "shared" };
+  failing._mold = undefined;
+  failing._resolveFoundry = () => ({ forge: { mold: "card" } });
+  let visibilityUpdates = 0;
+  failing._applyResolvedConfig = () => {
+    failing._mold = { refresh: () => visibilityUpdates++ };
+    throw new Error("invalid deferred config");
+  };
+  const previousError = console.error;
+  console.error = () => {};
+  try { failing._onFoundryUpdate(); } finally { console.error = previousError; }
+  assert.equal(failing._initializationFailed, true, "deferred configuration failure is marked");
+  assert.equal(visibilityUpdates, 1, "deferred failure notifies parent");
 }
