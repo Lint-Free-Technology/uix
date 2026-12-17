@@ -938,11 +938,11 @@ export class UixForge extends LitElement {
     this._forgeConfig.config = config;
   }
 
-  // A generic first-load placeholder is safe only when Forge has no explicit
-  // visibility condition and no previously rendered card to preserve.
+  // Do not show a first-load placeholder while visibility may be hidden or
+  // unresolved, or when there is a previously rendered element to preserve.
   private get showLoadingPlaceholder(): boolean {
     return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady &&
-      !this.forgedElement && this.forgeConfig?.hidden === undefined &&
+      !this.forgedElement && (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
       !!customElements.get("ha-skeleton");
   }
 
