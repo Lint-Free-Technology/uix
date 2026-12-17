@@ -24,6 +24,15 @@ Define a CSS variable of the form `--uix-image-for-<entity_id>`, where every `.`
 
 Templates are supported.
 
+To use a named [theme media source](themes.md#media-sources), reference its plain URL variable. UIX refreshes supported entity images when the media source changes or is cleared.
+
+```yaml
+uix-root: |
+  :host {
+    --uix-image-for-person_james_bond: var(--uix-media-source-james_bond);
+  }
+```
+
 ```yaml
 type: tile
 entity: person.jim
