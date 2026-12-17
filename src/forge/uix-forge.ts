@@ -855,7 +855,12 @@ export class UixForge extends LitElement {
     const templateGeneration = this._templateGeneration;
     const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
     const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
-    if (this.showLoadingPlaceholder) this._mold.refresh(["hidden"]);
+    // Foundry resolution can complete after the initial Lit update. Its mold
+    // and Forge config are not reactive, so request the placeholder explicitly.
+    if (this.showLoadingPlaceholder) {
+      this.requestUpdate();
+      this._mold.refresh(["hidden"]);
+    }
     void Promise.race([
       templatesBound.then(() => true),
       cancelled.then(() => false),
