@@ -9,6 +9,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PANEL_TS_PATH = REPO_ROOT / "src" / "helpers" / "panel.ts"
 
 
+def test_panel_context_uses_live_root_hass() -> None:
+    subprocess.run(
+        ["node", str(REPO_ROOT / "tests" / "panel_context_hass_regression.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
+def test_panel_context_tracks_managed_frame_hass() -> None:
+    subprocess.run(
+        ["node", str(REPO_ROOT / "tests" / "panel_context_frame_regression.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def test_custom_panel_internal_route_matches_its_browser_root_path() -> None:
     output = subprocess.check_output(
         [
@@ -35,7 +51,7 @@ def test_custom_panel_internal_route_matches_its_browser_root_path() -> None:
                 "global.console = { groupCollapsed: () => { unresolved = true; }, log: () => {}, groupEnd: () => {} };"
                 "const moduleObj = { exports: {} };"
                 "const customRequire = (name) => {"
-                "  if (name === './hass') return { isEmbeddedPanel: () => false, getCustomPanelName: () => '' };"
+                "  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => false, getCustomPanelName: () => '' };"
                 "  if (name === './selecttree') return { selectTree: async () => panel };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "};"
@@ -53,3 +69,4 @@ def test_custom_panel_internal_route_matches_its_browser_root_path() -> None:
     assert result["state"]["panel"]["fullUrlPath"] == "generic/dashboard"
     assert result["state"]["panel"]["panelUrlPath"] == "generic"
     assert result["state"]["panel"]["viewUrlPath"] == "dashboard"
+    assert result["state"]["panel"]["globalTheme"] == "UIX Test"
