@@ -578,6 +578,36 @@ def _webhook(page: "Page | None", interaction: dict[str, Any], ha: Any = None) -
     ).raise_for_status()
 
 
+def _forge_footer_layout(page: "Page | None", assertion: dict[str, Any]) -> None:
+    """Check the footer and any HA skeleton wrapper leave no layout box."""
+    if page is None:
+        raise ValueError("forge_footer_layout requires a browser page")
+    result = page.locator("uix-forge").first.evaluate(
+        """(forge) => {
+          const card = forge.closest("hui-card");
+          const parent = forge.parentElement;
+          const overlay = parent?.localName === "ha-skeleton-overlay" ? parent : null;
+          return {
+            cardHidden: card?.hidden,
+            cardDisplay: card && getComputedStyle(card).display,
+            forgeDisplay: getComputedStyle(forge).display,
+            overlayDisplay: overlay && getComputedStyle(overlay).display,
+            overlayRects: overlay && overlay.getClientRects().length,
+          };
+        }"""
+    )
+    if assertion.get("expected_hidden", False):
+        assert result["cardHidden"] is True, result
+        assert result["cardDisplay"] == "none", result
+        return
+    assert result["cardHidden"] is False, result
+    assert result["cardDisplay"] == "contents", result
+    assert result["forgeDisplay"] == "contents", result
+    if result["overlayDisplay"] is not None:
+        assert result["overlayDisplay"] == "contents", result
+        assert result["overlayRects"] == 0, result
+
+
 def _shadow_dom_host_property_text_equals(page: "Page | None", assertion: dict[str, Any]) -> None:
     """Assert a nested property on a host found across open shadow roots."""
     if page is None:
@@ -638,4 +668,5 @@ register_interaction_type("reload_broker_files", _reload_broker_files)
 register_interaction_type("set_theme_file", _set_theme_file)
 register_interaction_type("mock_history", _mock_history)
 register_interaction_type("webhook", _webhook)
+register_assertion_type("forge_footer_layout", _forge_footer_layout)
 register_assertion_type("shadow_dom_host_property_text_equals", _shadow_dom_host_property_text_equals)

@@ -15,6 +15,7 @@ card:
   type: "custom:uix-forge"
   forge:
     mold: footer
+    hidden: "{{ is_state('light.bed_light', 'on') }}"
     bottom: "{{ '100px' if is_state('light.bed_light', 'on') else '200px' }}"
     max_width: "{{ 400 if is_state('light.bed_light', 'on') else 300 }}"
   element:
@@ -22,6 +23,10 @@ card:
     entity: "light.bed_light"
 
 interactions:
+  - type: wait
+    ms: 2000
+  - type: forge_footer_layout
+    expected_hidden: true
   - type: ha_service
     domain: light
     service: turn_off
@@ -30,6 +35,8 @@ interactions:
     ms: 2000
 
 assertions:
+  - type: forge_footer_layout
+
   - type: element_present
     root: "uix-forge"
     selector: "hui-view-footer"

@@ -1047,6 +1047,8 @@ When editing the dashboard in UI mode, the section will be surrounded by red das
 
 Use `mold: footer` to overlay a fixed-position card at the bottom of the viewport. The forged element appears pinned at the bottom of the screen regardless of where the `custom:uix-forge` card is placed in the dashboard. The forge element itself renders as `display: contents`, so it does not take up space in the grid.
 
+When Home Assistant adds a card loading skeleton, the footer's containing overlay also leaves no layout box after the footer is ready.
+
 You can use `mold: footer` on sections, masonry and panel dashboards. On a sections dashboard using in place of standard Home Assistant footer gives you added visibility flexibility by using a template for `hidden`.
 
 When editing the dashboard in UI mode, the footer is surrounded by a red dashed border to indicate it is configured by UIX Forge in YAML.
