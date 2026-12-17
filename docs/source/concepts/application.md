@@ -41,12 +41,13 @@ hui-card                    ⇐ UIX patches here
     - Legacy `ha-card` patch and application is at `ha-card` level where `ha-card { }` will work.
 
 ```console
-hui-card                 ⇐ UIX patches here
-  ↳ button-card          ⇐ this is `:host` for UIX and where UIX `class` is set
-    ↳ shadowRoot         ⇐ UIX applies here
-      ↳div
-        ↳ ha-card        ⇐ UIX patches and applies here, does not ignore as it is not a standard structure. UIX class is also set here.
-          ↳ shadowRoot
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ button-card           ⇐ this is `:host` for UIX and where UIX `class` is set
+      ↳ shadowRoot          ⇐ UIX applies here
+        ↳ div
+          ↳ ha-card         ⇐ UIX patches and applies here, does not ignore as it is not a standard structure. UIX class is also set here.
+            ↳ shadowRoot
 ```
 
 ## Custom card structure - streamline-card with tile
@@ -57,13 +58,14 @@ hui-card                 ⇐ UIX patches here
     - Legacy ha-card patch and apply for loaded card is at ha-card level where `ha-card { }` will work.
 
 ```console
-hui-card                 ⇐ UIX patches here
-  ↳ streamline-card      ⇐ this is `:host` for UIX and where UIX `class` is set for the host custom card from host card's UIX config
-    ↳ shadowRoot         ⇐ UIX applies here for host custom card
-      ↳ tile
-        ↳ shadowRoot
-          ↳ ha-card      ⇐ UIX patches and applies here for card loaded by custom card, does not ignore as it is not a standard structure. UIX class is set here for card loaded by host custom card from the loaded card's UIX config
-            ↳ shadowRoot
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ streamline-card       ⇐ this is `:host` for UIX and where UIX `class` is set for the host custom card from host card's UIX config
+      ↳ shadowRoot          ⇐ UIX applies here for host custom card
+        ↳ tile
+          ↳ shadowRoot
+            ↳ ha-card       ⇐ UIX patches and applies here for card loaded by custom card, does not ignore as it is not a standard structure. UIX class is set here for card loaded by host custom card from the loaded card's UIX config
+              ↳ shadowRoot
 ```
 
 ___
