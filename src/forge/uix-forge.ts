@@ -414,6 +414,7 @@ export class UixForge extends LitElement {
   @state() config: UixForgeConfig;
   @state() forgedElement: LovelaceElement;
   @state() templatesReady: boolean;
+  @state() private _initializationFailed = false;
   private _mold: UixForgeMold;
   private _macros: UixMacroConfig;
   private _billets: Record<string, any>;
@@ -774,6 +775,7 @@ export class UixForge extends LitElement {
   }
 
   private _applyResolvedConfig(resolved: ResolvedForgeConfig) {
+    this._initializationFailed = false;
     const { forge: resolvedForge, element: resolvedElement, elementBase: resolvedElementBase, hasElementBase } = resolved;
     if (!resolvedForge || Object.keys(resolvedForge).length === 0) {
       throw new Error("uix-forge: forge config is required (not provided locally or via foundry)");
@@ -872,7 +874,10 @@ export class UixForge extends LitElement {
       this.templatesReady = true;
       this.refreshForge([]);
     }, (err) => {
+      if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
       console.error("UIX Forge: Error applying forge config:", err);
+      this._initializationFailed = true;
+      this._mold.refresh(["hidden"]);
     }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
@@ -947,7 +952,7 @@ export class UixForge extends LitElement {
   // Do not show a first-load placeholder while visibility may be hidden or
   // unresolved, or when there is a previously rendered element to preserve.
   private get showLoadingPlaceholder(): boolean {
-    return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady &&
+    return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady && !this._initializationFailed &&
       !this.forgedElement && (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
       !!customElements.get("ha-skeleton");
   }
@@ -1308,6 +1313,7 @@ export class UixForge extends LitElement {
   }
 
   refreshForgeTemplates() {
+    this._initializationFailed = false;
     if (this._refreshForgeTemplatesInFlight) {
       this._refreshForgeTemplatesPending = true;
       this.invalidateTemplates();
@@ -1380,7 +1386,12 @@ export class UixForge extends LitElement {
       this.templatesReady = true;
       this.refreshForge([]);
     }, (err) => {
+      if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
       console.error("UIX Forge: Error refreshing forge templates:", err);
+      if (!this.forgedElement) {
+        this._initializationFailed = true;
+        this._mold.refresh(["hidden"]);
+      }
     }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
