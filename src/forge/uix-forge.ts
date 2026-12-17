@@ -7,6 +7,7 @@ import {
   LovelaceElement, 
   UIX_FORGE_ALLOWED_CONFIG_KEYS, 
   UIX_FORGE_DEFAULT_TEMPLATE_VALUE, 
+  UIX_FORGE_DEFAULT_GRID_OPTIONS,
   UIX_FORGE_FORGE_MOLDS, 
   UIX_FORGE_NESTED_TEMPLATE_CLOSE, 
   UIX_FORGE_NESTED_TEMPLATE_OPEN, 
@@ -966,7 +967,38 @@ export class UixForge extends LitElement {
   }
 
   public getGridOptions() {
-    return this._mold ? this._mold.getGridOptions() : {};
+    if (!this._mold) return {};
+    const cardPlacement = ["card", "badge_as_card", "row_as_card"].includes(this._mold.type);
+    const configured = this.forgeConfig?.grid_options;
+    if (!cardPlacement || configured === undefined || configured === null) {
+      return this._mold.getGridOptions();
+    }
+
+    // A whole-value template can produce a JSON object. Until it resolves,
+    // use the same default as a Forge without a wrapped card.
+    let options = configured;
+    if (typeof options === "string") {
+      try { options = JSON.parse(options); } catch (_error) { return UIX_FORGE_DEFAULT_GRID_OPTIONS; }
+    }
+    if (!options || typeof options !== "object" || Array.isArray(options)) return UIX_FORGE_DEFAULT_GRID_OPTIONS;
+
+    const result: Record<string, number | string> = {};
+    for (const key of ["rows", "columns", "min_rows", "max_rows", "min_columns", "max_columns"]) {
+      if (!(key in options)) continue;
+      const value = options[key];
+      if ((key === "rows" && value === "auto") || (key === "columns" && value === "full")) {
+        result[key] = value;
+        continue;
+      }
+      const numeric = typeof value === "number" ? value :
+        typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
+      if (Number.isSafeInteger(numeric) && numeric > 0) {
+        result[key] = numeric;
+      } else if (key === "rows" || key === "columns") {
+        result[key] = UIX_FORGE_DEFAULT_GRID_OPTIONS[key];
+      }
+    }
+    return result;
   }
 
   public async computeCardSize() {
@@ -1179,6 +1211,11 @@ export class UixForge extends LitElement {
             opaque = parsed.opaque;
           }
           base.nested = { keys: currentPath, value: res, opaque };
+          // The section grid must re-read a grid template even while other
+          // Forge templates are still loading and there is no wrapped card.
+          if (base === this._forgeConfig && currentPath[0] === "grid_options" && this.showLoadingPlaceholder) {
+            this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+          }
           // A layered overlay is composed separately from its template builder.
           // Recompose as soon as an overlay value arrives, including during the
           // initial binding pass before templatesReady becomes true.
@@ -1713,7 +1750,8 @@ export class UixForge extends LitElement {
           </div>
         </ha-card>
         <style>
-          .forge-loading { display: flex; align-items: center; gap: 16px; padding: 16px; box-sizing: border-box; min-height: 80px; }
+          :host { display: block; height: 100%; }
+          .forge-loading { display: flex; align-items: center; gap: 16px; padding: 8px 16px; box-sizing: border-box; min-height: 56px; height: 100%; }
           .forge-loading-icon { display: block; width: 40px; height: 40px; flex: none; --ha-skeleton-border-radius: 50%; }
           .forge-loading-text { display: flex; flex-direction: column; gap: 8px; flex: 1; }
           .forge-loading-title { display: block; height: 12px; width: 50%; }
