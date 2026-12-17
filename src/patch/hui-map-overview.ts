@@ -191,6 +191,7 @@ class HuiMapOverviewPatch extends HTMLElement {
         hostConnected: () => {
           if ((window as any).uixCoordinator?.disableEntityPictureImageOverride) return;
           (window as any).uixCoordinator?._registerMediaSourceImageCallback?.(this, el._uixMediaSourceCallback);
+          el.requestUpdate();
           void bindStyleUpdates(this);
         },
         hostDisconnected: () => {

@@ -270,7 +270,10 @@ const bindUix = async (el: any) => {
   coordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback);
   if (!el._uixMediaSourceLifecycle && typeof el.addController === "function") {
     el._uixMediaSourceLifecycle = {
-      hostConnected: () => (window as any).uixCoordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback),
+      hostConnected: () => {
+        (window as any).uixCoordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback);
+        updateImageDebounced(el);
+      },
       hostDisconnected: () => disconnectImage(el),
     };
     el.addController(el._uixMediaSourceLifecycle);

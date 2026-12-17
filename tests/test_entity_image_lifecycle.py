@@ -22,6 +22,7 @@ const timers = new Map();
 const listeners = new Map();
 let nextTimer = 1;
 let resumeFrame;
+let imagePath = '';
 global.setTimeout = callback => { const id = nextTimer++; timers.set(id, callback); return id; };
 global.clearTimeout = id => timers.delete(id);
 global.window = {
@@ -30,9 +31,9 @@ global.window = {
     _unregisterMediaSourceImageCallback(el) { listeners.delete(el); },
   },
   setTimeout: global.setTimeout,
-  getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  getComputedStyle: () => ({ getPropertyValue: name => name === '--uix-image' ? imagePath : '' }),
 };
-global.document = { querySelector: () => null };
+global.document = { querySelector: () => ({ hass: { hassUrl: value => value } }) };
 const mockRequire = name => {
   if (name === '../helpers/apply_uix') return { ModdedElement: class {}, apply_uix() {} };
   if (name === '../helpers/patch_function') return {
@@ -55,6 +56,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   tile.isConnected = true;
   tile.tagName = 'HA-TILE-ICON';
   tile.closest = () => null;
+  tile.querySelector = () => null;
   tile.addController = controller => { tile.controller = controller; };
   tile.updated(() => {});
   const staleCallback = [...timers.values()][0];
@@ -78,6 +80,20 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   tile.isConnected = true;
   tile.controller.hostConnected();
   assert.equal(listeners.size, 1);
+  imagePath = '/changed-while-detached.jpg';
+  const refresh = [...timers.values()][0];
+  timers.clear();
+  refresh();
+  assert.equal(tile.imageUrl, '/changed-while-detached.jpg');
+  tile.isConnected = false;
+  tile.controller.hostDisconnected();
+  imagePath = '';
+  tile.isConnected = true;
+  tile.controller.hostConnected();
+  const clear = [...timers.values()][0];
+  timers.clear();
+  clear();
+  assert.equal(tile.imageUrl, undefined);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """,
         ],
