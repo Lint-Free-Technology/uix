@@ -608,6 +608,7 @@ def test_native_editors_detect_forge_editor_embedding() -> None:
                 "  const customRequire = (name) => {"
                 "    if (name === 'lit') return { LitElement: class {} };"
                 "    if (name === '../helpers/patch_function') return { patch_element: () => (ctor) => { patched = ctor; }, patch_object: () => {} };"
+                "    if (name === './editor-uix-compat') return {};"
                 "    throw new Error(`Unexpected import: ${name}`);"
                 "  };"
                 "  new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"

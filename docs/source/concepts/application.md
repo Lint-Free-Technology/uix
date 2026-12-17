@@ -5,6 +5,8 @@ description: Learn about how UI eXtension patches and applies to UI elements in 
 
 UIX has near 100% coverage of standard Home Assistant Frontend cards while still supporting custom cards not utilising the modern Home Assistant rendering container for cards.
 
+When editing cards and badges visually, UIX keeps their `uix` and `card_mod` configuration out of native editor validation and preserves it when visual changes are saved.
+
 For the UIX Styling lifecycle events emitted when a `<uix-node>` is attached,
 renders styles, or reprocesses a theme update, see [UIX Styling lifecycle
 events](../broker/realms.md#uix-styling-lifecycle-events). They can be used by
