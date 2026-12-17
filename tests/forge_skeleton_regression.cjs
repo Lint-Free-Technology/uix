@@ -192,6 +192,7 @@ for (const type of ["card", "badge"]) {
   forged._builtInBlankBadgeConfig = () => ({});
   let retries = 0;
   forged._sparkController.updated = () => retries++;
+  forged._sparkController.transformConfig = (config) => config;
   forged.forgeElement();
   wrapper.dispatchEvent(new Event(type === "card" ? "card-updated" : "badge-updated"));
   assert.equal(retries, 1, `${type} wrapper rebuild retries Spark targets`);
