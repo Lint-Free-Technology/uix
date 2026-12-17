@@ -1742,7 +1742,9 @@ export class UixForge extends LitElement {
               width: calc(var(--ha-badge-size, 36px) * 3);
               height: var(--ha-badge-size, 36px);
               --ha-skeleton-border-radius: var(--ha-badge-border-radius, var(--ha-border-radius-pill));
+              animation: forge-skeleton-appear var(--ha-animation-duration-normal, 250ms) ease-in 500ms both;
             }
+            @keyframes forge-skeleton-appear { from { opacity: 0; } to { opacity: 1; } }
           </style>
         `;
       }
@@ -1755,7 +1757,9 @@ export class UixForge extends LitElement {
             height: 100%;
             min-height: var(--row-height, var(--ha-section-grid-row-height, 56px));
             --ha-skeleton-border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+            animation: forge-skeleton-appear var(--ha-animation-duration-normal, 250ms) ease-in 500ms both;
           }
+          @keyframes forge-skeleton-appear { from { opacity: 0; } to { opacity: 1; } }
         </style>
       `;
     }
