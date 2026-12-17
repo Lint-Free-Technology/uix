@@ -64,6 +64,21 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   staleCallback();
   await flush();
   assert.equal(listeners.size, 0);
+  assert.ok(tile.controller);
+  timers.clear();
+
+  // A first bind while detached must still arrange a reconnect refresh.
+  imagePath = '/first-connection.jpg';
+  tile.isConnected = true;
+  tile.controller.hostConnected();
+  assert.equal(listeners.size, 1);
+  const firstRefresh = [...timers.values()][0];
+  timers.clear();
+  firstRefresh();
+  assert.equal(tile.imageUrl, '/first-connection.jpg');
+  tile.isConnected = false;
+  tile.controller.hostDisconnected();
+  assert.equal(listeners.size, 0);
 
   tile.isConnected = true;
   tile.updated(() => {});

@@ -264,10 +264,7 @@ const updateImage = (el: any): void => {
 };
 
 const bindUix = async (el: any) => {
-  if (!el.isConnected) return;
-  const coordinator = (window as any).uixCoordinator;
   el._uixMediaSourceCallback ??= () => updateImageDebounced(el);
-  coordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback);
   if (!el._uixMediaSourceLifecycle && typeof el.addController === "function") {
     el._uixMediaSourceLifecycle = {
       hostConnected: () => {
@@ -278,6 +275,9 @@ const bindUix = async (el: any) => {
     };
     el.addController(el._uixMediaSourceLifecycle);
   }
+  if (!el.isConnected) return;
+  const coordinator = (window as any).uixCoordinator;
+  coordinator?._registerMediaSourceImageCallback?.(el, el._uixMediaSourceCallback);
   // Coalesce: if a bindUix run is already in progress for this element, skip
   if (el._bindUixPending) return;
   el._bindUixPending = true;
