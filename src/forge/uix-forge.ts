@@ -1735,32 +1735,27 @@ export class UixForge extends LitElement {
     if (this.showLoadingPlaceholder) {
       if (["badge", "card_as_badge", "row_as_badge"].includes(this._mold.type)) {
         return html`
-          <div class="forge-loading-badge" role="status" aria-label="Loading">
-            <ha-skeleton class="forge-loading-badge-icon"></ha-skeleton>
-            <ha-skeleton class="forge-loading-badge-text"></ha-skeleton>
-          </div>
+          <ha-skeleton class="forge-loading-badge" role="status" aria-label="Loading"></ha-skeleton>
           <style>
-            .forge-loading-badge { display: flex; align-items: center; gap: 8px; min-height: var(--ha-badge-size, 36px); padding: 0 12px; box-sizing: border-box; border-radius: var(--ha-badge-border-radius, 16px); background: var(--ha-card-background, var(--card-background-color, white)); border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0)); box-shadow: var(--ha-card-box-shadow, none); }
-            .forge-loading-badge-icon { display: flex; min-height: 0; width: 20px; height: 20px; flex: none; --ha-skeleton-border-radius: 50%; }
-            .forge-loading-badge-text { display: flex; min-height: 0; width: 60px; height: 10px; }
+            :host { display: inline-block; }
+            .forge-loading-badge {
+              width: calc(var(--ha-badge-size, 36px) * 3);
+              height: var(--ha-badge-size, 36px);
+              --ha-skeleton-border-radius: var(--ha-badge-border-radius, var(--ha-border-radius-pill));
+            }
           </style>
         `;
       }
       return html`
-        <ha-card class="forge-loading" role="status" aria-label="Loading">
-          <ha-skeleton class="forge-loading-icon"></ha-skeleton>
-          <div class="forge-loading-text">
-            <ha-skeleton class="forge-loading-title"></ha-skeleton>
-            <ha-skeleton class="forge-loading-subtitle"></ha-skeleton>
-          </div>
-        </ha-card>
+        <ha-skeleton class="forge-loading" role="status" aria-label="Loading"></ha-skeleton>
         <style>
           :host { display: block; height: 100%; }
-          .forge-loading { display: flex; align-items: center; gap: 16px; padding: 8px 16px; box-sizing: border-box; min-height: 56px; height: 100%; }
-          .forge-loading-icon { display: flex; min-height: 0; width: 40px; height: 40px; flex: none; --ha-skeleton-border-radius: 50%; }
-          .forge-loading-text { display: flex; flex-direction: column; gap: 8px; flex: 1; }
-          .forge-loading-title { display: flex; min-height: 0; height: 12px; width: 50%; }
-          .forge-loading-subtitle { display: flex; min-height: 0; height: 10px; width: 32%; }
+          .forge-loading {
+            width: 100%;
+            height: 100%;
+            min-height: var(--row-height, var(--ha-section-grid-row-height, 56px));
+            --ha-skeleton-border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+          }
         </style>
       `;
     }
