@@ -173,3 +173,37 @@ for (const failure of ["foundry", "config"]) {
   assert.equal(failing._initializationFailed, true, "deferred configuration failure is marked");
   assert.equal(visibilityUpdates, 1, "deferred failure notifies parent");
 }
+
+// A wrapper can rebuild after the Spark selector's retry window has ended.
+// Its update should retry Sparks without reacting to unrelated events or stale wrappers.
+for (const type of ["card", "badge"]) {
+  class Wrapper extends EventTarget {
+    constructor(name) { super(); this.localName = name; }
+    load() {}
+  }
+  const wrapper = new Wrapper(type === "card" ? "hui-card" : "hui-badge");
+  global.document = { createElement: () => wrapper };
+  const forged = makeForge(type);
+  forged.isConnected = true;
+  forged.templatesReady = true;
+  forged._mold.isCard = () => type === "card";
+  forged._mold.isBadge = () => type === "badge";
+  forged._mold.isPreview = () => false;
+  forged._builtInBlankBadgeConfig = () => ({});
+  let retries = 0;
+  forged._sparkController.updated = () => retries++;
+  forged.forgeElement();
+  wrapper.dispatchEvent(new Event(type === "card" ? "card-updated" : "badge-updated"));
+  assert.equal(retries, 1, `${type} wrapper rebuild retries Spark targets`);
+  forged._onForgedWrapperUpdated({ currentTarget: wrapper, composedPath: () => [{ localName: "hui-card" }] });
+  assert.equal(retries, 2, `${type} retries for nested card rebuilds`);
+  forged._onForgedWrapperUpdated({ currentTarget: wrapper, composedPath: () => [{ localName: "some-other-element" }] });
+  assert.equal(retries, 2, `${type} ignores unrelated update events`);
+  forged.templatesReady = false;
+  wrapper.dispatchEvent(new Event("card-updated"));
+  assert.equal(retries, 2, `${type} does not retry while Forge templates are pending`);
+  forged.templatesReady = true;
+  forged.forgedElement = {};
+  wrapper.dispatchEvent(new Event("card-updated"));
+  assert.equal(retries, 2, `${type} ignores a stale wrapper`);
+}
