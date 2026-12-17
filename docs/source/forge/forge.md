@@ -10,6 +10,8 @@ UIX Forge (`custom:uix-forge`) is a custom Lovelace element that combines templa
 - **Add sparks** — self-contained behaviors that augment the forged element.
 - **Apply UIX styles** to the forged element, exactly like any other element. Additionally any spark variables are made available in the `uixForge` template variable.
 
+On Home Assistant versions with skeleton loading, a card Forge without an explicit `forge.hidden` condition shows a generic placeholder while its initial templates load. The wrapped card then handles its own loading display.
+
 ## Visual editor — Cards and Badges
 
 You can use the Forge visual editor for Cards and Badges. Choose the Home Assistant card or badge you want to use, edit it with its normal Home Assistant editor, then add Forge templates, Sparks, UIX styling, and Foundries around it. You can start without choosing an element too, which is useful for a blank Forge that will only use Sparks.

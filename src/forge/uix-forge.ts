@@ -854,6 +854,7 @@ export class UixForge extends LitElement {
     const templateGeneration = this._templateGeneration;
     const elementConfigBuilder = this._layeredMode ? this._layeredOverridesConfig : this._forgedElementConfig;
     const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
+    if (this.showLoadingPlaceholder) this._mold.refresh(["hidden"]);
     void Promise.race([
       templatesBound.then(() => true),
       cancelled.then(() => false),
@@ -937,10 +938,18 @@ export class UixForge extends LitElement {
     this._forgeConfig.config = config;
   }
 
+  // A generic first-load placeholder is safe only when Forge has no explicit
+  // visibility condition and no previously rendered card to preserve.
+  private get showLoadingPlaceholder(): boolean {
+    return this._mold?.type === "card" && !this.templatesReady &&
+      !this.forgedElement && this.forgeConfig?.hidden === undefined &&
+      !!customElements.get("ha-skeleton");
+  }
+
   get hidden() {
     if (!this._mold) return true;
     if (this._mold.isPreview()) return false;
-    if (!this.templatesReady) return true;
+    if (!this.templatesReady) return !this.showLoadingPlaceholder;
     if (this.forgedElement?.hidden) return true;
     let error = false;
     error = this._mold.isError();
@@ -1681,6 +1690,24 @@ export class UixForge extends LitElement {
   }
 
   protected render() {
+    if (this.showLoadingPlaceholder) {
+      return html`
+        <ha-card class="forge-loading" role="status" aria-label="Loading">
+          <ha-skeleton class="forge-loading-icon"></ha-skeleton>
+          <div class="forge-loading-text">
+            <ha-skeleton class="forge-loading-title"></ha-skeleton>
+            <ha-skeleton class="forge-loading-subtitle"></ha-skeleton>
+          </div>
+        </ha-card>
+        <style>
+          .forge-loading { display: flex; align-items: center; gap: 16px; padding: 16px; box-sizing: border-box; min-height: 80px; }
+          .forge-loading-icon { display: block; width: 40px; height: 40px; flex: none; --ha-skeleton-border-radius: 50%; }
+          .forge-loading-text { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+          .forge-loading-title { display: block; height: 12px; width: 50%; }
+          .forge-loading-subtitle { display: block; height: 10px; width: 32%; }
+        </style>
+      `;
+    }
     return this.forgedElement ? 
       html`
       ${this.forgedElement}
