@@ -1741,8 +1741,8 @@ export class UixForge extends LitElement {
           </div>
           <style>
             .forge-loading-badge { display: flex; align-items: center; gap: 8px; min-height: var(--ha-badge-size, 36px); padding: 0 12px; box-sizing: border-box; border-radius: var(--ha-badge-border-radius, 16px); background: var(--ha-card-background, var(--card-background-color, white)); border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0)); box-shadow: var(--ha-card-box-shadow, none); }
-            .forge-loading-badge-icon { display: block; width: 20px; height: 20px; flex: none; --ha-skeleton-border-radius: 50%; }
-            .forge-loading-badge-text { display: block; width: 60px; height: 10px; }
+            .forge-loading-badge-icon { display: flex; min-height: 0; width: 20px; height: 20px; flex: none; --ha-skeleton-border-radius: 50%; }
+            .forge-loading-badge-text { display: flex; min-height: 0; width: 60px; height: 10px; }
           </style>
         `;
       }
@@ -1757,10 +1757,10 @@ export class UixForge extends LitElement {
         <style>
           :host { display: block; height: 100%; }
           .forge-loading { display: flex; align-items: center; gap: 16px; padding: 8px 16px; box-sizing: border-box; min-height: 56px; height: 100%; }
-          .forge-loading-icon { display: block; width: 40px; height: 40px; flex: none; --ha-skeleton-border-radius: 50%; }
+          .forge-loading-icon { display: flex; min-height: 0; width: 40px; height: 40px; flex: none; --ha-skeleton-border-radius: 50%; }
           .forge-loading-text { display: flex; flex-direction: column; gap: 8px; flex: 1; }
-          .forge-loading-title { display: block; height: 12px; width: 50%; }
-          .forge-loading-subtitle { display: block; height: 10px; width: 32%; }
+          .forge-loading-title { display: flex; min-height: 0; height: 12px; width: 50%; }
+          .forge-loading-subtitle { display: flex; min-height: 0; height: 10px; width: 32%; }
         </style>
       `;
     }
