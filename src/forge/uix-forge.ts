@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, PropertyValues } from "lit";
+import { html, LitElement, nothing, PropertyValues, ReactiveController } from "lit";
 import { 
   getNestedTemplateRawDelimiters, 
   HuiBadge, 
@@ -401,6 +401,39 @@ function forgeStubConfig(
   };
 }
 
+// Home Assistant's overlay owns the skeleton and its transition. Keep the
+// release callback so a disconnected Forge cannot leave that overlay loading.
+class ForgeSkeletonLoadingController implements ReactiveController {
+  private loading = false;
+  private release?: () => void;
+
+  constructor(private host: UixForge) {
+    host.addController(this);
+  }
+
+  hostConnected() {
+    if (this.loading) this.announce(true);
+  }
+
+  hostDisconnected() {
+    this.release?.();
+    this.release = undefined;
+  }
+
+  hostUpdated() {
+    const loading = this.host.isSkeletonLoading;
+    if (loading === this.loading) return;
+    this.loading = loading;
+    this.announce(loading);
+  }
+
+  private announce(loading: boolean) {
+    const detail: { loading: boolean; release?: () => void } = { loading };
+    this.host.dispatchEvent(new CustomEvent("skeleton-loading", { detail, bubbles: true, composed: true }));
+    this.release = loading ? detail.release : undefined;
+  }
+}
+
 export class UixForge extends LitElement {
   @property({attribute: false}) hass: any;
   @property({attribute: false}) preview: boolean;
@@ -453,6 +486,7 @@ export class UixForge extends LitElement {
       this._forgedElementConfig = new UixForgeConfigBuilder(this.refreshForgedElement.bind(this));
       this._layeredOverridesConfig = new UixForgeConfigBuilder(this._refreshLayeredForgedElement.bind(this));
       this._sparkController = new UixForgeSparkController(this);
+      new ForgeSkeletonLoadingController(this);
   }
 
   public static getStubConfig(): UixForgeConfig {
@@ -859,7 +893,7 @@ export class UixForge extends LitElement {
     const templatesBound = this.bindForgeAndElementTemplates(elementConfigBuilder, templateGeneration);
     // Foundry resolution can complete after the initial Lit update. Its mold
     // and Forge config are not reactive, so request the placeholder explicitly.
-    if (this.showLoadingPlaceholder) {
+    if (this.isSkeletonLoading) {
       this.requestUpdate();
       this._mold.refresh(["hidden"]);
     }
@@ -951,7 +985,7 @@ export class UixForge extends LitElement {
 
   // Do not show a first-load placeholder while visibility may be hidden or
   // unresolved, or when there is a previously rendered element to preserve.
-  private get showLoadingPlaceholder(): boolean {
+  get isSkeletonLoading(): boolean {
     return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady && !this._initializationFailed &&
       !this.forgedElement && (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
       !!customElements.get("ha-skeleton");
@@ -960,7 +994,7 @@ export class UixForge extends LitElement {
   get hidden() {
     if (!this._mold) return true;
     if (this._mold.isPreview()) return false;
-    if (!this.templatesReady) return !this.showLoadingPlaceholder;
+    if (!this.templatesReady) return !this.isSkeletonLoading;
     if (this.forgedElement?.hidden) return true;
     let error = false;
     error = this._mold.isError();
@@ -1223,7 +1257,7 @@ export class UixForge extends LitElement {
           base.nested = { keys: currentPath, value: res, opaque };
           // The section grid must re-read a grid template even while other
           // Forge templates are still loading and there is no wrapped card.
-          if (base === this._forgeConfig && currentPath[0] === "grid_options" && this.showLoadingPlaceholder) {
+          if (base === this._forgeConfig && currentPath[0] === "grid_options" && this.isSkeletonLoading) {
             this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
           }
           // A layered overlay is composed separately from its template builder.
@@ -1743,34 +1777,28 @@ export class UixForge extends LitElement {
   }
 
   protected render() {
-    if (this.showLoadingPlaceholder) {
+    if (this.isSkeletonLoading) {
       if (["badge", "card_as_badge", "row_as_badge"].includes(this._mold.type)) {
         return html`
-          <ha-skeleton class="forge-loading-badge" role="status" aria-label="Loading"></ha-skeleton>
+          <div class="forge-loading-badge" data-skeleton="none"></div>
           <style>
             :host { display: inline-block; }
             .forge-loading-badge {
               width: calc(var(--ha-badge-size, 36px) * 3);
               height: var(--ha-badge-size, 36px);
-              --ha-skeleton-border-radius: var(--ha-badge-border-radius, var(--ha-border-radius-pill));
-              animation: forge-skeleton-appear var(--ha-animation-duration-normal, 250ms) ease-in 500ms both;
             }
-            @keyframes forge-skeleton-appear { from { opacity: 0; } to { opacity: 1; } }
           </style>
         `;
       }
       return html`
-        <ha-skeleton class="forge-loading" role="status" aria-label="Loading"></ha-skeleton>
+        <div class="forge-loading" data-skeleton="none"></div>
         <style>
           :host { display: block; height: 100%; }
           .forge-loading {
             width: 100%;
             height: 100%;
             min-height: var(--row-height, var(--ha-section-grid-row-height, 56px));
-            --ha-skeleton-border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
-            animation: forge-skeleton-appear var(--ha-animation-duration-normal, 250ms) ease-in 500ms both;
           }
-          @keyframes forge-skeleton-appear { from { opacity: 0; } to { opacity: 1; } }
         </style>
       `;
     }
