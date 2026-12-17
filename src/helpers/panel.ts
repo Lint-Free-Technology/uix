@@ -229,18 +229,23 @@ window.addEventListener("uix-bootstrap", async (ev: Event) => {
   let previousTheme: any;
   let previousLocalize: any;
   let initialized = false;
-  void provideHass({
-    set hass(value) {
-      if (!value) return;
-      const theme = value.themes?.theme;
-      const localize = value.localize;
-      const changed = initialized && (theme !== previousTheme || localize !== previousLocalize);
-      initialized = true;
-      previousTheme = theme;
-      previousLocalize = localize;
-      if (changed && PanelState) _refresh_panel_state(true);
-    },
-  }).catch((error) => console.error("UIX: Unable to watch panel context", error));
+  const updateHass = (value) => {
+    if (!value) return;
+    const theme = value.themes?.theme;
+    const localize = value.localize;
+    const changed = initialized && (theme !== previousTheme || localize !== previousLocalize);
+    initialized = true;
+    previousTheme = theme;
+    previousLocalize = localize;
+    if (changed && PanelState) _refresh_panel_state(true);
+  };
+  if (window.uixFrameOptions) {
+    window.addEventListener("uix-frame-context-update", () => updateHass(window.uixFrameOptions?.hass));
+    updateHass(window.uixFrameOptions.hass);
+  } else {
+    void provideHass({ set hass(value) { updateHass(value); } })
+      .catch((error) => console.error("UIX: Unable to watch panel context", error));
+  }
   const onPanelLocationChange = () => _refresh_panel_state(true);
   ["popstate", "location-changed", "historystatechanged"].forEach((event) => {
     window.addEventListener(event, onPanelLocationChange);

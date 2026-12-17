@@ -17,6 +17,14 @@ def test_panel_context_uses_live_root_hass() -> None:
     )
 
 
+def test_panel_context_tracks_managed_frame_hass() -> None:
+    subprocess.run(
+        ["node", str(REPO_ROOT / "tests" / "panel_context_frame_regression.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def test_custom_panel_internal_route_matches_its_browser_root_path() -> None:
     output = subprocess.check_output(
         [

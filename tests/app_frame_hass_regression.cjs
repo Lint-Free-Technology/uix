@@ -59,7 +59,7 @@ async function main() {
   const second = { connection: first.connection, themes: { theme: "Two" } };
   subscriber.hass = second;
   assert.strictEqual(frameWindow.uixFrameOptions.hass, second);
-  assert.deepStrictEqual(events, ["uix-frame-hass-update"]);
+  assert.deepStrictEqual(events, ["uix-frame-hass-update", "uix-frame-context-update"]);
   assert.strictEqual(scripts.length, 1);
 
   panel.disconnectedCallback(() => {});

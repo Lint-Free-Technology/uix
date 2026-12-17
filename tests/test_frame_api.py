@@ -129,4 +129,4 @@ def test_frame_runtime_notifies_a_loaded_frame_when_its_theme_changes() -> None:
         text=True,
     )
 
-    assert json.loads(output) == {"events": ["uix-frame-hass-update"], "theme": "Two"}
+    assert json.loads(output) == {"events": ["uix-frame-hass-update", "uix-frame-context-update"], "theme": "Two"}
