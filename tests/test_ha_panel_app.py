@@ -9,6 +9,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PANEL_APP_TS_PATH = REPO_ROOT / "src" / "patch" / "ha-panel-app.ts"
 
 
+def test_app_frame_receives_live_root_hass_without_panel_hass() -> None:
+    subprocess.run(
+        ["node", str(REPO_ROOT / "tests" / "app_frame_hass_regression.cjs")],
+        cwd=REPO_ROOT,
+        check=True,
+    )
+
+
 def test_generic_app_panel_uses_its_slug_for_legacy_and_direct_routes() -> None:
     output = subprocess.check_output(
         [
@@ -26,6 +34,7 @@ def test_generic_app_panel_uses_its_slug_for_legacy_and_direct_routes() -> None:
                 "  if (name === '../helpers/apply_uix') return { ModdedElement: class {}, apply_uix: () => {} };"
                 "  if (name === '../frame/frame-api') return {};"
                 "  if (name === '../helpers/selecttree') return {};"
+                "  if (name === '../helpers/hass') return {};"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "};"
                 "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
@@ -82,6 +91,7 @@ def test_active_app_panel_is_configured_when_frame_styling_becomes_available() -
                 "  };"
                 "  if (name === '../frame/frame-api') return { setupFrameRuntime: (...args) => setups.push(args), updateFrameRuntimeHass: (_iframe, options, hass) => { options.hass = hass; } };"
                 "  if (name === '../helpers/selecttree') return { selectTree: async () => panel };"
+                "  if (name === '../helpers/hass') return { provideHass: async (el) => { el.hass = { connection: {}, themes: {} }; } };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "};"
                 "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
@@ -137,6 +147,7 @@ def test_app_panel_configures_an_iframe_added_after_its_update() -> None:
                 "  if (name === '../helpers/apply_uix') return { ModdedElement: class {}, apply_uix: () => {} };"
                 "  if (name === '../frame/frame-api') return { setupFrameRuntime: (...args) => setups.push(args), updateFrameRuntimeHass: (_iframe, options, hass) => { options.hass = hass; } };"
                 "  if (name === '../helpers/selecttree') return { selectTree: async () => panel };"
+                "  if (name === '../helpers/hass') return { provideHass: async (el) => { el.hass = { connection: {}, themes: {} }; } };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "};"
                 "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
@@ -165,7 +176,7 @@ def test_app_panel_updates_an_existing_frame_for_the_current_route_and_hass() ->
                 "const esbuild = require('esbuild');"
                 "const source = fs.readFileSync(process.argv[1], 'utf8');"
                 "const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });"
-                "const iframe = {}; const setups = []; let AppPanel;"
+                "const iframe = {}; const setups = []; let AppPanel; let subscriber;"
                 "global.window = { uixCoordinator: { styleFramePanels: true }, setTimeout: () => undefined };"
                 "global.document = {};"
                 "const moduleObj = { exports: {} };"
@@ -176,16 +187,17 @@ def test_app_panel_updates_an_existing_frame_for_the_current_route_and_hass() ->
                 "  if (name === '../helpers/apply_uix') return { ModdedElement: class {}, apply_uix: () => {} };"
                 "  if (name === '../frame/frame-api') return { setupFrameRuntime: (...args) => setups.push(args), updateFrameRuntimeHass: (_iframe, options, hass) => { options.hass = hass; } };"
                 "  if (name === '../helpers/selecttree') return { selectTree: async () => null };"
+                "  if (name === '../helpers/hass') return { provideHass: async (el) => { subscriber = el; el.hass = firstHass; } };"
                 "  throw new Error(`Unexpected module import: ${name}`);"
                 "};"
                 "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
-                "const firstHass = { themes: { theme: 'One' } };"
-                "const secondHass = { themes: { theme: 'Two' } };"
+                "const firstHass = { connection: {}, themes: { theme: 'One' } };"
+                "const secondHass = { connection: {}, themes: { theme: 'Two' } };"
                 "const panel = new AppPanel();"
                 "panel.shadowRoot = { querySelector: () => iframe };"
                 "panel.panel = { config: { addon: 'core_zigbee2mqtt' } };"
-                "panel.hass = firstHass; panel.updated(() => {}, new Map());"
-                "panel.hass = secondHass;"
+                "panel.updated(() => {}, new Map());"
+                "subscriber.hass = secondHass;"
                 "panel.panel = { config: { addon: 'core_matter-server' } };"
                 "panel.updated(() => {}, new Map());"
                 "process.stdout.write(JSON.stringify({"
