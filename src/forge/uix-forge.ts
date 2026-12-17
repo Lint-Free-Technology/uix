@@ -983,11 +983,12 @@ export class UixForge extends LitElement {
     this._forgeConfig.config = config;
   }
 
-  // Do not show a first-load placeholder while visibility may be hidden or
-  // unresolved, or when there is a previously rendered element to preserve.
+  // Do not show a skeleton while visibility may be hidden or unresolved.
+  // When an element already exists, the overlay can derive its skeleton.
   get isSkeletonLoading(): boolean {
     return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady && !this._initializationFailed &&
-      !this.forgedElement && (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
+      !this.forgedElement?.hidden && !this._mold.hidden() &&
+      (this.forgeConfig?.hidden === undefined || this.forgeConfig.hidden === false) &&
       !!customElements.get("ha-skeleton");
   }
 
@@ -1422,10 +1423,8 @@ export class UixForge extends LitElement {
     }, (err) => {
       if (!this.isTemplateGenerationCurrent(templateGeneration)) return;
       console.error("UIX Forge: Error refreshing forge templates:", err);
-      if (!this.forgedElement) {
-        this._initializationFailed = true;
-        this._mold.refresh(["hidden"]);
-      }
+      this._initializationFailed = true;
+      this._mold.refresh(["hidden"]);
     }).then(() => this.completeTemplateRefresh(refreshOperation));
   }
 
@@ -1777,7 +1776,7 @@ export class UixForge extends LitElement {
   }
 
   protected render() {
-    if (this.isSkeletonLoading) {
+    if (this.isSkeletonLoading && !this.forgedElement) {
       if (["badge", "card_as_badge", "row_as_badge"].includes(this._mold.type)) {
         return html`
           <div class="forge-loading-badge" data-skeleton="none"></div>
