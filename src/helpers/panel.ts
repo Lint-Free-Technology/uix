@@ -1,4 +1,4 @@
-import { isEmbeddedPanel, getCustomPanelName } from "./hass";
+import { hass, provideHass, isEmbeddedPanel, getCustomPanelName } from "./hass";
 import { selectTree } from "./selecttree";
 
 var PanelState: Promise<any> | null = null;
@@ -58,17 +58,17 @@ function _getPanelNameTranslationKey(panel) {
   return `panel.${panel?.title}` as const;
 }
 
-function _panelTitle(panel) {
-  if (panel?.hass?.localize) {
+function _panelTitle(panel, hs) {
+  if (hs?.localize) {
     const translationKey = _getPanelNameTranslationKey(panel.panel);
-    return panel.hass.localize(translationKey) || panel.panel?.title || "";
+    return hs.localize(translationKey) || panel.panel?.title || "";
   }
   return panel?.panel?.title || "";
 }
 
-function _panelAttributes(panel) {
+function _panelAttributes(panel, hs) {
   return {
-    panelTitle: _panelTitle(panel),
+    panelTitle: _panelTitle(panel, hs),
     panelUrlPath: panel?.route?.prefix?.replace(/^\/|\/$/g, "") || "",
     panelComponentName: panel?.panel?.component_name || "",
     panelIcon: panel?.panel?.icon || "",
@@ -77,9 +77,9 @@ function _panelAttributes(panel) {
   };
 }
 
-async function _viewAttributes(panel) {
+async function _viewAttributes(panel, hs) {
   if (panel?.panel?.component_name !== "lovelace") {
-    const theme = panel?.hass?.themes?.theme;
+    const theme = hs?.themes?.theme;
     return {
       viewTitle: "",
       viewUrlPath: panel?.route?.path?.replace(/^\/|\/$/g, "") || "",
@@ -93,11 +93,11 @@ async function _viewAttributes(panel) {
     await new Promise((resolve) => setTimeout(resolve, 10));
     cnt++;
   }
-  const lovelace = panel.shadowRoot.querySelector("hui-root");
-  if (!lovelace) return {};
+  const lovelace = panel.shadowRoot?.querySelector("hui-root");
+  if (!lovelace) return { globalTheme: hs?.themes?.theme };
   const _curView = lovelace._curView || 0;
   const theme = lovelace.config?.views?.[_curView]?.theme || undefined;
-  const globalTheme = panel?.hass?.themes?.theme || undefined;
+  const globalTheme = hs?.themes?.theme || undefined;
   return {
     viewTitle: lovelace.config?.views?.[_curView]?.title || "",
     viewUrlPath: lovelace.config?.views?.[_curView]?.path || `${_curView}`,
@@ -116,8 +116,9 @@ async function _current_panel_state() {
       panel: {}
     };
   }
-  const panelAttributes = _panelAttributes(panel);
-  const viewAttributes = await _viewAttributes(panel);
+  const hs = await hass();
+  const panelAttributes = _panelAttributes(panel, hs);
+  const viewAttributes = await _viewAttributes(panel, hs);
   const fullTitle = [];
   if (panelAttributes.panelTitle) {
     fullTitle.push(panelAttributes.panelTitle);
@@ -183,7 +184,9 @@ function _panel_state_update() {
 
 function _refresh_panel_state(dispatchOnChange = true) {
   _panel_state_update();
-  PanelState.then((panelState) => {
+  const pending = PanelState;
+  pending.then((panelState) => {
+    if (pending !== PanelState) return;
     ResolvedPanelState = panelState;
     const panelStateKey = _panelStateKey(panelState);
     const changed = panelStateKey !== LastDispatchedPanelState;
@@ -201,7 +204,9 @@ function _refresh_panel_state(dispatchOnChange = true) {
 export function getPanelState(): Promise<any> {
   if (!PanelState) {
     _panel_state_update();
-    PanelState.then((panelState) => {
+    const pending = PanelState;
+    pending.then((panelState) => {
+      if (pending !== PanelState) return;
       ResolvedPanelState = panelState;
       LastDispatchedPanelState = _panelStateKey(panelState);
     });
@@ -221,6 +226,21 @@ export function getKnownPanelState(): any {
 
 window.addEventListener("uix-bootstrap", async (ev: Event) => {
   ev.stopPropagation();
+  let previousTheme: any;
+  let previousLocalize: any;
+  let initialized = false;
+  void provideHass({
+    set hass(value) {
+      if (!value) return;
+      const theme = value.themes?.theme;
+      const localize = value.localize;
+      const changed = initialized && (theme !== previousTheme || localize !== previousLocalize);
+      initialized = true;
+      previousTheme = theme;
+      previousLocalize = localize;
+      if (changed && PanelState) _refresh_panel_state(true);
+    },
+  }).catch((error) => console.error("UIX: Unable to watch panel context", error));
   const onPanelLocationChange = () => _refresh_panel_state(true);
   ["popstate", "location-changed", "historystatechanged"].forEach((event) => {
     window.addEventListener(event, onPanelLocationChange);
