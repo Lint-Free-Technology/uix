@@ -4,10 +4,20 @@ import { ModdedElement } from "../helpers/apply_uix";
 
 /*
 Patch the ha-card element to on first update:
-- if it's parent is a hui-card, do nothing (as that is already handled in hui-card patch)
+- if the card host is inside a hui-card, optionally through its skeleton overlay,
+  do nothing (as that is already handled in the hui-card patch)
 - try to find the config parameter of it's parent element
 - Apply uix styles according to that config
 */
+
+function hasHuiCardHost(card: HTMLElement): boolean {
+  const host = (card.parentNode as ShadowRoot | null)?.host;
+  const parent = host?.parentElement;
+  return parent?.localName === "hui-card" || (
+    parent?.localName === "ha-skeleton-overlay" &&
+    parent.parentElement?.localName === "hui-card"
+  );
+}
 
 @patch_element("ha-card")
 class HaCardPatch extends ModdedElement {
@@ -16,8 +26,7 @@ class HaCardPatch extends ModdedElement {
   async firstUpdated(_orig, ...args) {
     await _orig?.(...args);
 
-    const huiCard = (this.parentNode as any)?.host?.parentNode;
-    if (huiCard && huiCard.localName === "hui-card") return;
+    if (hasHuiCardHost(this)) return;
 
     let config = findConfig(this);
     if (!config) {
@@ -64,8 +73,7 @@ class HaCardPatch extends ModdedElement {
     // Await any firstUpdated or updated patching to complete before checking if we need to patch
     // due to firstUpdate not being patched due to early load ha-card before UIX running
     if (coordinator?.alwaysPatchHaCard && !this._uixPatchPromise && (!this._uix || this._uix.length === 0)) {
-      const huiCard = (this.parentNode as any)?.host?.parentNode;
-      if (huiCard && huiCard.localName === "hui-card") return;
+      if (hasHuiCardHost(this)) return;
       
       // Make sure generic ha-card is patched if it was not patched on firstUpdated
       const cls = `type-generic-card`;
