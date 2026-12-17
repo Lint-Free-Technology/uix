@@ -941,7 +941,7 @@ export class UixForge extends LitElement {
   // A generic first-load placeholder is safe only when Forge has no explicit
   // visibility condition and no previously rendered card to preserve.
   private get showLoadingPlaceholder(): boolean {
-    return this._mold?.type === "card" && !this.templatesReady &&
+    return ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"].includes(this._mold?.type) && !this.templatesReady &&
       !this.forgedElement && this.forgeConfig?.hidden === undefined &&
       !!customElements.get("ha-skeleton");
   }
@@ -1691,6 +1691,19 @@ export class UixForge extends LitElement {
 
   protected render() {
     if (this.showLoadingPlaceholder) {
+      if (["badge", "card_as_badge", "row_as_badge"].includes(this._mold.type)) {
+        return html`
+          <div class="forge-loading-badge" role="status" aria-label="Loading">
+            <ha-skeleton class="forge-loading-badge-icon"></ha-skeleton>
+            <ha-skeleton class="forge-loading-badge-text"></ha-skeleton>
+          </div>
+          <style>
+            .forge-loading-badge { display: flex; align-items: center; gap: 8px; min-height: var(--ha-badge-size, 36px); padding: 0 12px; box-sizing: border-box; border-radius: var(--ha-badge-border-radius, 16px); background: var(--ha-card-background, var(--card-background-color, white)); border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0)); box-shadow: var(--ha-card-box-shadow, none); }
+            .forge-loading-badge-icon { display: block; width: 20px; height: 20px; flex: none; --ha-skeleton-border-radius: 50%; }
+            .forge-loading-badge-text { display: block; width: 60px; height: 10px; }
+          </style>
+        `;
+      }
       return html`
         <ha-card class="forge-loading" role="status" aria-label="Loading">
           <ha-skeleton class="forge-loading-icon"></ha-skeleton>
