@@ -81,6 +81,8 @@ npm run build
 
 Only test if instructed to. Otherwise submit work only.
 
+Every new Python test module must be listed exactly once in `tests/smoke.txt` or `tests/feature.txt`. Use smoke for basic startup and essential compatibility checks; use feature for detailed behavior, regression, and integration tests. The existing visual scenario runner and documentation-only runners are separate and must not be added to either list. Keep the suite manifest check in `tests/test_suite_manifest.py` current if these dedicated runners change.
+
 Testing needs a virtual python environment. If `.venv` exists assume you are working on a setup environment and proceed ro run Home Assistant persistent server.
 
 - `python3 -m venv .venv && source .venv/bin/activate && pip install -e '.[test]' && playwright install chromium`
