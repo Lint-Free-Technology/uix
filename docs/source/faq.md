@@ -54,7 +54,6 @@ Yes, see the table below.
 | [Forge - Macros](/using/templates/#macros) (reusable jinja templates) | No | Yes |
 | [Forge - Sparks](/forge/sparks/) (self-contained behaviours that augment forged elements) | No | Yes |
 | [Broker](/broker/) (create declarative frontend event interactions) | No | Yes |
-| [Frontend state throttling](/extras/frontend-states-throttling/) (optional) | No | Yes |
 | [Dialog Styling delay](/extras/dialog-styling-delay/) (optional) | No | Yes |
 | [Dashboard view backgrounds](/using/view-backgrounds/) | No | Yes |
 | [Section backgrounds](/using/section-backgrounds/) | No | Yes |

@@ -11,7 +11,6 @@ export const ConnectionMixin = (SuperClass) => {
     private _connectionResolve;
     private _foundries: Record<string, any> = {};
     private _broker: Record<string, any>[] = [];
-    private _hassThrottleOverride: { enable?: boolean; ms?: number } | null = null;
     private _dialogApplyAfterShowOverride: boolean | null = null;
     private _disableHashTemplateVariableOverride: boolean | null = null;
     private _disableIconStylingOverride: boolean | null = null;
@@ -245,20 +244,6 @@ export const ConnectionMixin = (SuperClass) => {
       return this._broker;
     }
 
-    get hassThrottleEnable(): boolean {
-      if (this._hassThrottleOverride?.enable !== undefined) {
-        return this._hassThrottleOverride.enable;
-      }
-      return this._data?.hass_throttle_enable ?? false;
-    }
-
-    get hassThrottleMs(): number {
-      if (this._hassThrottleOverride?.ms !== undefined) {
-        return this._hassThrottleOverride.ms;
-      }
-      return this._data?.hass_throttle_ms ?? 200;
-    }
-
     get dialogApplyAfterShow(): boolean {
       if (this._dialogApplyAfterShowOverride !== null) {
         return this._dialogApplyAfterShowOverride;
@@ -304,31 +289,6 @@ export const ConnectionMixin = (SuperClass) => {
     /** @deprecated Use styleFramePanels. */
     get styleCustomPanels(): boolean {
       return this.styleFramePanels;
-    }
-
-    /**
-     * Set a client-side override for the hass throttle settings.
-     *
-     * This is intended for use by external integrations such as Browser Mod
-     * that want to apply per-user or per-device throttle settings without
-     * requiring a backend configuration change.  The override takes precedence
-     * over the server-side config pushed by the UIX integration.
-     *
-     * Call with `null` (or no argument) to clear the override and revert to
-     * the server-configured values.
-     *
-     * @example
-     * // Enable throttle with a 500 ms interval for this browser session:
-     * window.uixCoordinator.setThrottleOverride({ enable: true, ms: 500 });
-     *
-     * // Override only the interval (inherits the server enable/disable flag):
-     * window.uixCoordinator.setThrottleOverride({ ms: 1000 });
-     *
-     * // Remove the override and revert to server defaults:
-     * window.uixCoordinator.setThrottleOverride(null);
-     */
-    public setThrottleOverride(override: { enable?: boolean; ms?: number } | null = null): void {
-      this._hassThrottleOverride = override;
     }
 
     /**

@@ -10,9 +10,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
     BooleanSelector,
     IconSelector,
-    NumberSelector,
-    NumberSelectorConfig,
-    NumberSelectorMode,
     ObjectSelector,
     TextSelector,
 )
@@ -36,9 +33,6 @@ from .const import (
     CONF_UIX_LOCK_FILES,
     DATA_PRIVATE_LOCK_FILES,
     LEGACY_BROKER_LOCK,
-    CONF_HASS_THROTTLE_ENABLE,
-    CONF_HASS_THROTTLE_MS,
-    DEFAULT_HASS_THROTTLE_MS,
     CONF_DIALOG_APPLY_AFTER_SHOW,
     CONF_DISABLE_HASH_TEMPLATE_VARIABLE,
     CONF_DISABLE_ICON_STYLING,
@@ -549,8 +543,6 @@ class UixOptionsFlow(OptionsFlow):
                 title="",
                 data={
                     **self._config_entry.options,
-                    CONF_HASS_THROTTLE_ENABLE: user_input[CONF_HASS_THROTTLE_ENABLE],
-                    CONF_HASS_THROTTLE_MS: int(user_input[CONF_HASS_THROTTLE_MS]),
                     CONF_DIALOG_APPLY_AFTER_SHOW: user_input[CONF_DIALOG_APPLY_AFTER_SHOW],
                     CONF_DISABLE_HASH_TEMPLATE_VARIABLE: user_input[CONF_DISABLE_HASH_TEMPLATE_VARIABLE],
                     CONF_DISABLE_ICON_STYLING: user_input[CONF_DISABLE_ICON_STYLING],
@@ -562,22 +554,6 @@ class UixOptionsFlow(OptionsFlow):
             step_id="performance_settings",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_HASS_THROTTLE_ENABLE,
-                        default=self._config_entry.options.get(CONF_HASS_THROTTLE_ENABLE, False),
-                    ): BooleanSelector(),
-                    vol.Optional(
-                        CONF_HASS_THROTTLE_MS,
-                        default=self._config_entry.options.get(CONF_HASS_THROTTLE_MS, DEFAULT_HASS_THROTTLE_MS),
-                    ): NumberSelector(
-                        NumberSelectorConfig(
-                            min=50,
-                            max=10000,
-                            step=50,
-                            unit_of_measurement="ms",
-                            mode=NumberSelectorMode.BOX,
-                        )
-                    ),
                     vol.Optional(
                         CONF_DIALOG_APPLY_AFTER_SHOW,
                         default=self._config_entry.options.get(CONF_DIALOG_APPLY_AFTER_SHOW, False),
