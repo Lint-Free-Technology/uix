@@ -189,7 +189,7 @@ The outer patch finds the Overview View in `/views` and wraps its `/strategy`, k
 - Use `path` or `select` to wrap one card.
 - Use `all: cards` with `where` to wrap every matching card. Add `required: false` if finding no cards is acceptable.
 
-#### Hide entities in a Home strategy
+#### Filter Maintenance on Home and on the page it opens
 
 Home Assistant's `home` strategy accepts a separate hidden-entity list for each supported summary. The strategy passes each list to its matching Home Summary card as `hidden_entities`, so UIX only needs to populate the native strategy input.
 
@@ -198,27 +198,93 @@ The current Home strategy lists are `maintenance_hidden_entities`, `climate_hidd
 !!! info
     This needs a Home Assistant Frontend version that supports these Home strategy options. Earlier Frontends ignore unknown strategy keys.
 
-Create the `excluded_from_maintenance` label in Home Assistant and assign it to the entities you want to hide. This complete dashboard example fills `maintenance_hidden_entities` with those entities. Home Assistant then hides them from the Maintenance summary.
+Create the `excluded_from_maintenance` label in Home Assistant and assign it to the entities you want to hide. Keep the Maintenance summary enabled in Home. Create a [Foundry](../foundries.md) named `maintenance-exclusions` with this shared filter:
+
+```yaml
+# Foundry: maintenance-exclusions
+forge:
+  sparks:
+    - type: entities
+      id: excluded_from_maintenance
+      filter:
+        include:
+          - label: excluded_from_maintenance
+```
+
+Use the dashboard YAML below. It fills `maintenance_hidden_entities` for the summary, redirects its tap action, and adds a Maintenance subview that uses the same filter. Change `/filtered-home` in `navigation_path` to your dashboard's URL path, keeping the ending `/maintenance`. See [creating and editing the dashboard](#create-or-edit-the-dashboard).
 
 ```yaml
 title: Filtered Home
 views: []
 strategy:
   type: custom:uix-forge
+  foundry: maintenance-exclusions
   forge:
     mold: strategy
     sparks:
       - type: entities
+        id: excluded_from_maintenance
         path: /maintenance_hidden_entities
-        filter:
-          include:
-            - label: excluded_from_maintenance
+      - type: config
+        patches:
+          - op: wrap_strategy
+            select:
+              in: /views
+              match:
+                strategy:
+                  type: home-overview
+              path: /strategy
+            value:
+              forge:
+                mold: strategy
+                sparks:
+                  - type: config
+                    patches:
+                      - op: wrap_card
+                        all: cards
+                        where:
+                          type: home-summary
+                          summary: maintenance
+                        value:
+                          forge:
+                            mold: card
+                          element:
+                            tap_action:
+                              action: navigate
+                              navigation_path: /filtered-home/maintenance
+          - op: append
+            path: /views
+            value:
+              title: Maintenance
+              path: maintenance
+              subview: true
+              strategy:
+                type: custom:uix-forge
+                foundry: maintenance-exclusions
+                forge:
+                  mold: strategy
+                  sparks:
+                    - type: config
+                      patches:
+                        - op: remove_matching
+                          all: cards
+                          where:
+                            entity:
+                              $in_entities: excluded_from_maintenance
+                element:
+                  type: maintenance
   element:
     type: home
     maintenance_hidden_entities: []
 ```
 
-To hide a label-selected set from Lights or Climate, change the path and empty array to `light_hidden_entities` or `climate_hidden_entities`. These native lists control Home Assistant's generated Home Summary cards; no Configuration Spark or wrapped card is needed. They do not configure the standalone Maintenance, Climate, or Lights panels.
+The dashboard's Entities Spark adds a path to the Foundry's filter, and the native Home strategy passes the resulting list to its Maintenance summary. The Configuration Spark wraps the summary cards in both the main layout and the sidebar to change their tap action. The subview runs Home Assistant's Maintenance strategy and uses the Foundry's query to remove generated cards whose `entity` matches. Each strategy runs the filter independently. `subview: true` keeps the view out of the tab bar. The built-in Maintenance panel uses its own subscription and remains unfiltered.
+
+![Native Maintenance summary redirected to the filtered subview](../../assets/page-assets/forge/config-spark-maintenance-shortcut.png)
+
+![Filtered Maintenance subview generated by the Home dashboard](../../assets/page-assets/forge/config-spark-maintenance-exclusion.png)
+
+To hide a label-selected set from the Lights or Climate summary, use an Entities Spark targeting `light_hidden_entities` or `climate_hidden_entities` instead. Those native lists control the generated Home Summary cards and do not configure the standalone panels.
 
 ### Remove labelled Favorites suggestions
 
