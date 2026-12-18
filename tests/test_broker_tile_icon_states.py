@@ -66,3 +66,36 @@ refresh(tile, config, {});
 assert.equal(tile.updates, 2);
 assert.equal(stateIcon.stateObj, undefined);
 """, str(ROOT / "src/broker/tile-icon-states.ts")], cwd=ROOT, check=True)
+
+
+def test_tile_icon_clears_active_color_when_state_changes():
+    subprocess.run(["node", "-e", r"""
+const assert = require('assert');
+const esbuild = require('esbuild');
+const result = esbuild.buildSync({ entryPoints: [process.argv[1]], bundle: true,
+  platform: 'node', format: 'cjs', write: false });
+const moduleObject = { exports: {} };
+new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, moduleObject, moduleObject.exports);
+const values = new Map();
+let stateIcon = null;
+global.document = { createElement() { return { setAttribute() {} }; } };
+const tile = {
+  style: { setProperty: (key, value) => values.set(key, value), removeProperty: key => values.delete(key) },
+  querySelector: () => stateIcon,
+  appendChild: child => { stateIcon = child; },
+};
+const config = { entity: 'light.kitchen', color: 'red' };
+const update = state => moduleObject.exports.updateHaTileIcon(tile, config, {
+  states: state ? { 'light.kitchen': { entity_id: 'light.kitchen', state, attributes: {} } } : {},
+});
+update('on');
+assert.equal(values.get('--tile-icon-color'), 'var(--red-color)');
+update('off');
+assert.equal(values.has('--tile-icon-color'), false, 'inactive entities must not retain the active color');
+update('on');
+update('unavailable');
+assert.equal(values.has('--tile-icon-color'), false, 'unavailable entities must not retain the active color');
+update('on');
+update(null);
+assert.equal(values.has('--tile-icon-color'), false, 'removed entities must not retain the active color');
+""", str(ROOT / "src/helpers/dom/ha-tile-icon.ts")], cwd=ROOT, check=True)

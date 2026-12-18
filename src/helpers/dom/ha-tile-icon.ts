@@ -59,6 +59,7 @@ export function updateHaTileIcon(tileIcon: HTMLElement, config: UixTileIconConfi
     if (stateObj) {
       const color = computeTileIconStateColor(stateObj, config.color);
       if (color) tileIcon.style.setProperty("--tile-icon-color", color);
+      else tileIcon.style.removeProperty("--tile-icon-color");
       stateIcon.icon = config.icon || undefined;
     } else {
       tileIcon.style.removeProperty("--tile-icon-color");
