@@ -92,7 +92,7 @@ my-uix-theme:
             use: [entity]
 ```
 
-Card-level `uix.context` can still provide a more specific exception where a particular entity needs its device name.
+Card-level `uix.context` can still provide a more specific exception where a particular entity needs its device name. See [Tile cards](#tile-cards) for how these rules apply to explicitly selected tile name parts.
 
 ### Card example
 
@@ -126,6 +126,24 @@ uix:
           use:
             - entity
 ```
+
+### Tile cards
+
+From Home Assistant 2027.1, tile cards use entity content for their primary and secondary lines. When a tile uses its default name, a rule with `request: default` applies to the visible name. A literal custom name remains unchanged.
+
+When a tile line explicitly selects name parts, Home Assistant formats each part separately. A rule such as `request: [device]` or `request: [entity]` can therefore match that individual part, but `request: [device, entity]` does not match the two visible parts together. This also applies to an existing tile with a multi-part `name` configuration: Home Assistant converts it to content parts when the card loads.
+
+For example, a tile line containing device and entity parts can match the following rule for its device part:
+
+```yaml
+entity_name:
+  rules:
+    - when:
+        request: [device]
+      use: [entity]
+```
+
+This changes only the device-part request; the entity part is still formatted separately. Home Assistant may suppress identical device and entity results, while replacements containing additional name parts or text can produce repeated words. UIX applies the first matching rule once per request; it does not apply another rule to the replacement.
 
 ### Rules
 
