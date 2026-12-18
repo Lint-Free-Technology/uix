@@ -28,4 +28,5 @@ tests/test_lock_backend.py
 tests/test_lock_access.py
 tests/test_locked_action.py
 tests/test_broker_lock_migration.py
+tests/test_broker_tile_icon_states.py
 tests/test_lock_options.py

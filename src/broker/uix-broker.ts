@@ -1,3 +1,4 @@
+import { refreshBrokerTileIconState, subscribeTileIconStates } from "./tile-icon-states";
 import { tinykeys } from "tinykeys";
 import { BrowserID } from "../helpers/browser_id";
 import { hass, provideHass } from "../helpers/hass";
@@ -659,6 +660,7 @@ export class UixBroker {
   private badgeTargets = new Map<UixBrokerDirective, Element>();
   private textContents = new Map<UixBrokerDirective, BrokerTextContentElement>();
   private tileIcons = new Map<UixBrokerDirective, HTMLElement>();
+  private tileIconStateSubscriptions = new Map<HTMLElement, () => void>();
   private tooltips = new Map<UixBrokerDirective, BrokerTooltip>();
   private locks = new Map<UixBrokerDirective, BrokerLock>();
   private actionHandlers = new Map<UixBrokerDirective, BrokerActionHandler>();
@@ -1048,7 +1050,10 @@ export class UixBroker {
       if (!textContent.isConnected) this.textContents.delete(directive);
     }
     for (const [directive, tileIcon] of this.tileIcons) {
-      if (!tileIcon.isConnected) this.tileIcons.delete(directive);
+      if (!tileIcon.isConnected) {
+        this.stopTileIconStateSubscription(tileIcon);
+        this.tileIcons.delete(directive);
+      }
     }
     for (const [directive, tooltip] of this.tooltips) {
       if (!tooltip.element.isConnected || !tooltip.target.isConnected) this.removeTooltip(directive, tooltip);
@@ -1401,11 +1406,28 @@ export class UixBroker {
     event.stopImmediatePropagation();
   }
 
+  private refreshTileIconState(tileIcon: HTMLElement, states: Record<string, any> | undefined) {
+    refreshBrokerTileIconState(tileIcon, (tileIcon as BrokerTileIconElement).uixBrokerTileIconConfig, states);
+  }
+
   private refreshTileIcons(currentHass: any) {
-    this.tileIcons.forEach((tileIcon) => {
-      const config = (tileIcon as BrokerTileIconElement).uixBrokerTileIconConfig;
-      if (config) updateHaTileIcon(tileIcon, config, currentHass);
-    });
+    if (!this.tileIcons.size) return;
+    const states = currentHass?.states;
+    this.tileIcons.forEach((tileIcon) => this.refreshTileIconState(tileIcon, states));
+  }
+
+  private stopTileIconStateSubscription(tileIcon: HTMLElement): void {
+    this.tileIconStateSubscriptions.get(tileIcon)?.();
+    this.tileIconStateSubscriptions.delete(tileIcon);
+  }
+
+  private syncTileIconStateSubscription(tileIcon: BrokerTileIconElement): void {
+    if (!tileIcon.uixBrokerTileIconConfig?.entity) {
+      this.stopTileIconStateSubscription(tileIcon);
+    } else if (!this.tileIconStateSubscriptions.has(tileIcon)) {
+      const unsubscribe = subscribeTileIconStates(tileIcon, (states) => this.refreshTileIconState(tileIcon, states));
+      this.tileIconStateSubscriptions.set(tileIcon, unsubscribe);
+    }
   }
 
   private async executeDirective(directive: UixBrokerDirective, anchor: Element, context: BrokerContext): Promise<Element | undefined> {
@@ -2005,6 +2027,7 @@ export class UixBroker {
 
     let tileIcon = this.tileIcons.get(directive);
     if (tileIcon && (!tileIcon.isConnected || tileIcon.parentNode !== parent)) {
+      this.stopTileIconStateSubscription(tileIcon);
       tileIcon.remove();
       this.tileIcons.delete(directive);
       tileIcon = undefined;
@@ -2033,7 +2056,10 @@ export class UixBroker {
     brokerTileIcon.uixBrokerTileIconConfig = config;
     const currentHass = await hass();
     if (!this.isCurrentConfiguration(context)) {
-      if (this.tileIcons.get(directive) === tileIcon) this.tileIcons.delete(directive);
+      if (this.tileIcons.get(directive) === tileIcon) {
+        this.stopTileIconStateSubscription(tileIcon);
+        this.tileIcons.delete(directive);
+      }
       tileIcon.remove();
       return undefined;
     }
@@ -2041,11 +2067,15 @@ export class UixBroker {
     this.applyTileIconStyle(brokerTileIcon, directive.style, context);
     await this.applyTileIconUix(brokerTileIcon, directive, context, config);
     if (!this.isCurrentConfiguration(context)) {
-      if (this.tileIcons.get(directive) === tileIcon) this.tileIcons.delete(directive);
+      if (this.tileIcons.get(directive) === tileIcon) {
+        this.stopTileIconStateSubscription(tileIcon);
+        this.tileIcons.delete(directive);
+      }
       tileIcon.remove();
       return undefined;
     }
     this.placeTileIcon(tileIcon, target, directive.before !== undefined);
+    this.syncTileIconStateSubscription(brokerTileIcon);
     this.refreshRetainedReferenceObservers();
     return tileIcon;
   }
@@ -2565,7 +2595,10 @@ export class UixBroker {
     this.badgeTargets.clear();
     this.textContents.forEach((textContent) => textContent.remove());
     this.textContents.clear();
-    this.tileIcons.forEach((tileIcon) => tileIcon.remove());
+    this.tileIcons.forEach((tileIcon) => {
+      this.stopTileIconStateSubscription(tileIcon);
+      tileIcon.remove();
+    });
     this.tileIcons.clear();
     // Sidebar and other Lit-rendered hosts may replace a generated icon while
     // an interaction is running. In that case the old directive map entry can
