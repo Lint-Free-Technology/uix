@@ -650,6 +650,30 @@ def _shadow_dom_host_property_text_equals(page: "Page | None", assertion: dict[s
         f"expected {assertion['expected']!r}, got {result['value']!r}"
     )
 
+def _ha_card_entity_name(page: "Page | None", assertion: dict[str, Any]) -> None:
+    """Check the formatter consumed by a native HA card for an entity."""
+    if page is None:
+        raise ValueError("ha_card_entity_name requires a browser page")
+    result = page.evaluate(
+        """({ selector, entity, occurrence }) => {
+          const matches = [];
+          const collect = root => {
+            matches.push(...root.querySelectorAll(selector));
+            for (const child of root.querySelectorAll('*')) {
+              if (child.shadowRoot) collect(child.shadowRoot);
+            }
+          };
+          collect(document);
+          const card = matches[occurrence];
+          const state = card?._stateObjs?.[entity];
+          if (!card || !state || !card._formatters?.formatEntityName) return null;
+          return card._formatters.formatEntityName(state);
+        }""",
+        {"selector": assertion["selector"], "entity": assertion["entity"], "occurrence": assertion.get("occurrence", 0)},
+    )
+    assert result == assertion["expected"]
+
+
 # ---------------------------------------------------------------------------
 # Registration — executed at import time
 # ---------------------------------------------------------------------------
@@ -669,4 +693,5 @@ register_interaction_type("set_theme_file", _set_theme_file)
 register_interaction_type("mock_history", _mock_history)
 register_interaction_type("webhook", _webhook)
 register_assertion_type("forge_footer_layout", _forge_footer_layout)
+register_assertion_type("ha_card_entity_name", _ha_card_entity_name)
 register_assertion_type("shadow_dom_host_property_text_equals", _shadow_dom_host_property_text_equals)

@@ -7,7 +7,7 @@ UIX contexts apply structured behaviour to a UIX host and everything below it. T
 
 ## Defining a context
 
-Theme context bindings use `uix-<thing>-context-yaml` on any UIX target. The value is a YAML list of bindings. The `anchor` uses the same [host/element path selection](dom.md#hostelement-path-selection) syntax as UIX styling. A host-only anchor matches the UIX host or an ancestor and applies to the UIX host. A path following the host filter selects descendant scope hosts, with a final `$` selecting the shadow root's host. The first matching binding for each scope host is used. A selected scope host must accept a `hass` property so UIX can deliver the context.
+Theme context bindings use `uix-<thing>-context-yaml` on any UIX target. The value is a YAML list of bindings. The `anchor` uses the same [host/element path selection](dom.md#hostelement-path-selection) syntax as UIX styling. A host-only anchor matches the UIX host or an ancestor and applies to the UIX host. A path following the host filter selects descendant scope hosts, with a final `$` selecting the shadow root's host. The first matching binding for each scope host is used. Entity-name context is delivered through a scoped `hass` property or Home Assistant formatter context, depending on the selected host.
 
 An element that already accepts a `uix:` configuration can define a context directly with `uix.context`. Direct configuration takes precedence over a matching theme binding on the same host.
 
