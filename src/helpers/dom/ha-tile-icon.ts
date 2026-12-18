@@ -55,11 +55,14 @@ export function updateHaTileIcon(tileIcon: HTMLElement, config: UixTileIconConfi
       tileIcon.appendChild(stateIcon);
     }
     const stateObj = hass?.states?.[entity];
+    stateIcon.stateObj = stateObj;
     if (stateObj) {
-      stateIcon.stateObj = stateObj;
       const color = computeTileIconStateColor(stateObj, config.color);
       if (color) tileIcon.style.setProperty("--tile-icon-color", color);
+      else tileIcon.style.removeProperty("--tile-icon-color");
       stateIcon.icon = config.icon || undefined;
+    } else {
+      tileIcon.style.removeProperty("--tile-icon-color");
     }
     tileIconElement.icon = undefined;
     tileIconElement.iconPath = undefined;
