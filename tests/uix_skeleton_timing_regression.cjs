@@ -53,4 +53,35 @@ new Function("require", "module", "exports", code)(mockRequire, moduleObj, modul
   await uix._disconnect();
   dispatch("card-updated", "hui-card");
   assert.equal(attempts, 3, "listener removed on disconnect");
+
+  const detached = new moduleObj.exports.Uix();
+  detached.parentNode = new EventTarget();
+  detached._fixed_styles = { "late-card $ .target": "color: red" };
+  detached._style_child = async () => [];
+  let releaseOldChild;
+  detached.uix_children = { old: new Promise((resolve) => { releaseOldChild = resolve; }) };
+  const pending = detached._connect();
+  detached.isConnected = false;
+  await detached._disconnect();
+  releaseOldChild([]);
+  await pending;
+  assert.equal(detached._wrapperUpdateRoot, undefined, "a pending pass must not attach listeners after disconnect");
+
+  const reconnected = new moduleObj.exports.Uix();
+  reconnected.parentNode = new EventTarget();
+  reconnected._fixed_styles = { "late-card $ .target": "color: red" };
+  reconnected._style_child = async () => [];
+  let releaseStaleChild;
+  reconnected.uix_children = { old: new Promise((resolve) => { releaseStaleChild = resolve; }) };
+  const stalePass = reconnected._connect();
+  reconnected.isConnected = false;
+  await reconnected._disconnect();
+  reconnected.isConnected = true;
+  const newRoot = new EventTarget();
+  reconnected.parentNode = newRoot;
+  reconnected.uix_children = {};
+  await reconnected._connect();
+  releaseStaleChild([]);
+  await stalePass;
+  assert.equal(reconnected._wrapperUpdateRoot, newRoot, "a stale pass must not replace the reconnect listener");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

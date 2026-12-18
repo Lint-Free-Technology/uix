@@ -86,6 +86,7 @@ export class Uix extends LitElement {
   _cancel_style_child = [];
 
   private _wrapperUpdateRoot?: Node;
+  private _connectionGeneration = 0;
   private _onWrapperUpdated = (event: Event) => {
     const source = event.composedPath()[0] as Element | undefined;
     if (!this.isConnected || (source?.localName !== "hui-card" && source?.localName !== "hui-badge")) return;
@@ -311,6 +312,7 @@ export class Uix extends LitElement {
   }
 
   private async _connect() {
+    const connectionGeneration = ++this._connectionGeneration;
     const styles = this._fixed_styles ?? {};
 
     const styleChildren = {};
@@ -369,6 +371,8 @@ export class Uix extends LitElement {
         );
       }
     }
+    // A newer pass or disconnect can occur while old children are awaited.
+    if (!this.isConnected || connectionGeneration !== this._connectionGeneration) return;
     this.uix_children = styleChildren;
     this._observer.disconnect();
     this._stopWatchingWrapperUpdates();
@@ -418,6 +422,7 @@ export class Uix extends LitElement {
   }
 
   private async _disconnect() {
+    this._connectionGeneration += 1;
     this._observer.disconnect();
     this._stopWatchingWrapperUpdates();
     this._styles = "";
