@@ -7,7 +7,7 @@ UI eXtension provides for additional settings to control the integration or Home
 
 - [UIX actions](./uix-actions.md)
 - [Custom sidebar panels](custom-sidebar-panels.md)
-- [Frontend states throttling](./frontend-states-throttling.md)
+- [Frontend states throttling (removed)](./frontend-states-throttling.md)
 - [Dialog styling delay](./dialog-styling-delay.md)
 - [Disable hash template variable and updates](./hash-template-variable-updates.md)
 - [Disable icon styling patching](./disable-icon-styling.md)

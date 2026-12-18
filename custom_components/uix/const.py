@@ -29,10 +29,6 @@ CONF_CUSTOM_SIDEBAR_PANEL_REQUIRE_ADMIN = "require_admin"
 CONF_CUSTOM_SIDEBAR_PANEL_TARGET = "target"
 CONF_CUSTOM_SIDEBAR_PANEL_TITLE = "title"
 
-CONF_HASS_THROTTLE_ENABLE = "hass_throttle_enable"
-CONF_HASS_THROTTLE_MS = "hass_throttle_ms"
-DEFAULT_HASS_THROTTLE_MS = 200
-
 CONF_DIALOG_APPLY_AFTER_SHOW = "dialog_apply_after_show"
 CONF_DISABLE_HASH_TEMPLATE_VARIABLE = "disable_hash_template_variable"
 CONF_DISABLE_ICON_STYLING = "disable_icon_styling"
