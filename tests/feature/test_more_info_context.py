@@ -41,6 +41,11 @@ def _context_script() -> str:
                     set entry(value) { this._entry = value; this.requestUpdate(); }
                     render() { return html\`<name-probe></name-probe>\`; }
                   }
+                  class ContextOnly extends LitElement {
+                    constructor() { super(); new ContextConsumer(this, {context: createContext('hassFormatters'), subscribe: true, callback: value => { this.formatters = value; }}); }
+                    render() { return html\`<slot></slot>\`; }
+                  }
+                  customElements.define('context-only', ContextOnly);
                   class Probe extends LitElement {
                     constructor() {
                       super();
@@ -314,3 +319,79 @@ def test_context_path_releases_ancestor_controllers_and_reconnects(page: Page) -
     assert page.evaluate("window.info.hass.formatEntityName({})") == "default"
     page.evaluate("window.host.append(window.uix)")
     page.wait_for_function("window.controllers.size === 1 && window.info.hass.formatEntityName({}) === 'entity'")
+
+
+def test_context_only_hosts_inherit_update_and_reconnect(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          const rules = (request, use) => ({entity_name: {rules: [{when: {request}, use: [use]}]}});
+          const root = document.createElement('test-dialog');
+          document.body.append(root);
+          await root.updateComplete;
+          const base = suffix => ({formatEntityName: (_state, parts) =>
+            (parts ? parts.map(part => part.type).join(' ') : 'default') + suffix});
+          const provider = new window.ContextProvider(root, {context: window.formattersContext, initialValue: base('1')});
+          const outer = document.createElement('context-only');
+          const inner = document.createElement('context-only');
+          const probe = document.createElement('name-probe');
+          root.shadowRoot.append(outer);
+          outer.append(inner);
+          inner.append(probe);
+          await Promise.all([outer.updateComplete, inner.updateComplete, probe.updateComplete]);
+          window.applyDirectContext(outer, rules('default', 'device'), 'card');
+          window.applyDirectContext(inner, rules(['device', 'entity'], 'entity'), 'card');
+          const request = [{type: 'device'}, {type: 'entity'}];
+          const read = () => [probe.formatters.formatEntityName({}), probe.formatters.formatEntityName({}, request)];
+          await new Promise(resolve => setTimeout(resolve, 0));
+          const values = [read(), [outer.formatters.formatEntityName({}), inner.formatters.formatEntityName({}, request)]];
+          provider.setValue(base('2'));
+          await new Promise(resolve => setTimeout(resolve, 0));
+          values.push(read());
+          window.applyDirectContext(inner, undefined, 'card');
+          values.push(read());
+          outer.remove();
+          provider.setValue(base('3'));
+          root.shadowRoot.append(outer);
+          await Promise.all([outer.updateComplete, inner.updateComplete, probe.updateComplete]);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          values.push(read());
+          return values;
+        }"""
+    )
+    assert result == [
+        ["device1", "entity1"],
+        ["device1", "entity1"],
+        ["device2", "entity2"],
+        ["device2", "device entity2"],
+        ["device3", "device entity3"],
+    ]
+
+
+def test_theme_context_on_context_only_host(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          const root = document.createElement('test-dialog');
+          document.body.append(root);
+          await root.updateComplete;
+          new window.ContextProvider(root, {context: window.formattersContext,
+            initialValue: {formatEntityName: (_state, parts) => parts ? parts.map(part => part.type).join(' ') : 'default'}});
+          const host = document.createElement('context-only');
+          const probe = document.createElement('name-probe');
+          root.shadowRoot.append(host);
+          host.append(probe);
+          await Promise.all([host.updateComplete, probe.updateComplete]);
+          const node = document.createElement('uix-node');
+          host.append(node);
+          window.contextBindings = [{anchor: '&context-only', entity_name: {rules: [{when: {request: 'default'}, use: ['entity']}]}}];
+          await window.applyThemeContext(host, node);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          const values = [probe.formatters.formatEntityName({})];
+          window.contextBindings = [];
+          await window.applyThemeContext(host, node);
+          values.push(probe.formatters.formatEntityName({}));
+          return values;
+        }"""
+    )
+    assert result == ["entity", "default"]

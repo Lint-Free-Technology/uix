@@ -1,4 +1,4 @@
-import { ContextProvider, createContext } from "@lit/context";
+import { ContextProvider, ContextEvent, createContext } from "@lit/context";
 import type { Uix } from "../uix";
 import { get_theme_context } from "../helpers/themes";
 import { matchesHostElementPath, selectTree, splitPath } from "../helpers/selecttree";
@@ -44,6 +44,9 @@ type UixContextScope = {
   facadeInstalled?: boolean;
   debugMatches?: Set<string>;
   formattersProvider?: ContextProvider<any>;
+  formattersConsumer?: { hostConnected: () => void; hostDisconnected: () => void };
+  upstreamCallback?: (value: Record<string, unknown>, unsubscribe?: () => void) => void;
+  inheritedFormatters?: Record<string, unknown>;
   formattersCache?: {
     functions: unknown[];
     scopes: UixContextScope[];
@@ -360,6 +363,9 @@ function formattersFor(hass: any, scope: UixContextScope): Record<string, unknow
       return formatContextEntityName(base, scopes, stateObj, name, options);
     },
   };
+  // Preserve the underlying formatter and the full scope chain for nested
+  // context-only hosts, so the closest matching rule wins exactly once.
+  facadeInfo.set(value, { base, scopes });
   scope.formattersCache = { functions, scopes, value };
   return value;
 }
@@ -372,12 +378,18 @@ function updateFormattersContext(host: HTMLElement, scope: UixContextScope, hass
       context: FORMATTERS_CONTEXT,
       initialValue: value,
     });
-    // Lit invokes hostConnected() when a controller is added to an already
-    // connected host. Plain patched elements need that announcement explicitly
-    // so their existing consumers can re-request hassFormatters.
-    if (host.isConnected && typeof (host as any).addController !== "function") {
-      scope.formattersProvider.hostConnected();
-    }
+    // A context-only HA card can consume formatters on the same host. Lit's
+    // provider deliberately skips self-requests, so serve those requests here,
+    // excluding our own upstream consumer to avoid a subscription cycle.
+    host.addEventListener("context-request", (event: any) => {
+      if (event.context !== FORMATTERS_CONTEXT || event.contextTarget !== host ||
+          event.callback === scope.upstreamCallback) return;
+      event.stopPropagation();
+      scope.formattersProvider?.addCallback(event.callback, host, event.subscribe);
+    });
+    // Repeat the announcement after installing the self-consumer handler, so
+    // already connected consumers on this host re-request the scoped value.
+    if (host.isConnected) scope.formattersProvider.hostConnected();
     return;
   }
   scope.formattersProvider.setValue(value, force);
@@ -393,17 +405,10 @@ function findPropertyDescriptor(object: object, property: string): PropertyDescr
   return undefined;
 }
 
-function hasHassSetter(host: HTMLElement): boolean {
-  return !!findPropertyDescriptor(host, "hass")?.set;
-}
-
 function installHassFacade(host: HTMLElement, scope: UixContextScope): void {
   if (scope.facadeInstalled || !scopeHasRules(scope)) return;
   const descriptor = findPropertyDescriptor(host, "hass");
-  if (!descriptor?.set) {
-    contextError("Could not install a scoped hass facade; the provider has no hass setter.", host);
-    return;
-  }
+  if (!descriptor?.set) return;
 
   // Several HA elements, including hui-entities-card, intentionally expose
   // hass as a setter only and retain its value in _hass. Preserve that shape
@@ -426,6 +431,42 @@ function installHassFacade(host: HTMLElement, scope: UixContextScope): void {
   });
   scope.facadeInstalled = true;
   (host as any).hass = get();
+}
+
+// Context-only HA elements no longer have a hass setter to wrap. Consume the
+// nearest parent formatter context and publish a scoped version on the host.
+// ContextProvider ignores requests originating on its own host, preventing a
+// consumer/provider cycle and allowing the normal Lit lifecycle to reconnect.
+function updateScopeFormatters(host: HTMLElement, scope: UixContextScope): void {
+  if (scope.facadeInstalled) {
+    updateFormattersContext(host, scope, (host as any).hass, true);
+    return;
+  }
+  if (!scope.formattersConsumer && scopeHasRules(scope) && typeof (host as any).addController === "function") {
+    let unsubscribe: (() => void) | undefined;
+    scope.upstreamCallback = (value, nextUnsubscribe) => {
+      if (unsubscribe && unsubscribe !== nextUnsubscribe) unsubscribe();
+      unsubscribe = nextUnsubscribe;
+      scope.inheritedFormatters = value;
+      // Provider announcement can reparent subscriptions synchronously.
+      // Publish after the consumer has recorded its upstream disposer.
+      queueMicrotask(() => {
+        if (scope.inheritedFormatters) updateFormattersContext(host, scope, scope.inheritedFormatters, true);
+      });
+    };
+    scope.formattersConsumer = {
+      hostConnected: () => host.dispatchEvent(new ContextEvent(
+        FORMATTERS_CONTEXT, host, scope.upstreamCallback!, true,
+      )),
+      hostDisconnected: () => {
+        unsubscribe?.();
+        unsubscribe = undefined;
+      },
+    };
+    (host as any).addController(scope.formattersConsumer);
+  } else if (scope.inheritedFormatters) {
+    updateFormattersContext(host, scope, scope.inheritedFormatters, true);
+  }
 }
 
 function composedParent(element: Element): Element | null {
@@ -672,7 +713,7 @@ export function applyDirectContext(host: HTMLElement, value: unknown, ownerType:
     existing.directOwnerType = undefined;
     existing.debugMatches?.clear();
     if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(existing))) refreshRelativeTimes(host);
-    if (existing.facadeInstalled) updateFormattersContext(host, existing, (host as any).hass, true);
+    updateScopeFormatters(host, existing);
     return;
   }
   const scope = existing ?? getScope(host);
@@ -682,7 +723,7 @@ export function applyDirectContext(host: HTMLElement, value: unknown, ownerType:
   scope.debugMatches?.clear();
   if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(scope))) refreshRelativeTimes(host);
   installHassFacade(host, scope);
-  if (scope.facadeInstalled) updateFormattersContext(host, scope, (host as any).hass, true);
+  updateScopeFormatters(host, scope);
   traceContextScope(host, scope, "direct");
 }
 
@@ -696,14 +737,10 @@ function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | un
       existing.themeBindingIndex = undefined;
       existing.debugMatches?.clear();
       if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(existing))) refreshRelativeTimes(host);
-      updateFormattersContext(host, existing, (host as any).hass, true);
+      updateScopeFormatters(host, existing);
     }
     return;
   }
-  // A theme binding can match structural descendants of its intended UIX
-  // boundary. They inherit the boundary's scoped hass, but cannot publish a
-  // scope of their own when they do not accept hass.
-  if (!existing && !hasHassSetter(host)) return;
   const scope = existing ?? getScope(host);
   const previousRules = JSON.stringify(effectiveRelativeTimeRules(scope));
   scope.theme = selected.context;
@@ -712,7 +749,7 @@ function updateThemeScope(host: HTMLElement, selected: SelectedThemeContext | un
   scope.debugMatches?.clear();
   if (previousRules !== JSON.stringify(effectiveRelativeTimeRules(scope))) refreshRelativeTimes(host);
   installHassFacade(host, scope);
-  if (scope.facadeInstalled) updateFormattersContext(host, scope, (host as any).hass, true);
+  updateScopeFormatters(host, scope);
   traceContextScope(host, scope, "theme");
 }
 
