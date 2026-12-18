@@ -94,8 +94,8 @@ export class Uix extends LitElement {
   };
 
   private _stopWatchingWrapperUpdates() {
-    this._wrapperUpdateRoot?.removeEventListener("card-updated", this._onWrapperUpdated);
-    this._wrapperUpdateRoot?.removeEventListener("badge-updated", this._onWrapperUpdated);
+    this._wrapperUpdateRoot?.removeEventListener("card-updated", this._onWrapperUpdated, { capture: true });
+    this._wrapperUpdateRoot?.removeEventListener("badge-updated", this._onWrapperUpdated, { capture: true });
     this._wrapperUpdateRoot = undefined;
   }
 
@@ -380,10 +380,10 @@ export class Uix extends LitElement {
       const parentEl = this.parentElement ?? this.parentNode;
       if (parentEl) {
         // A nested card or badge can rebuild after selector retries have ended.
-        // Its wrapper reports that change even through skeleton overlays.
+        // Capture it before Home Assistant's wrapper stops propagation.
         this._wrapperUpdateRoot = parentEl;
-        parentEl.addEventListener("card-updated", this._onWrapperUpdated);
-        parentEl.addEventListener("badge-updated", this._onWrapperUpdated);
+        parentEl.addEventListener("card-updated", this._onWrapperUpdated, { capture: true });
+        parentEl.addEventListener("badge-updated", this._onWrapperUpdated, { capture: true });
         // Observe changes to the parent element to catch any changes
         if (this.debug) {
           this._debug("Observing for changes on:", parentEl);

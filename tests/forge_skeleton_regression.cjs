@@ -178,7 +178,11 @@ for (const failure of ["foundry", "config"]) {
 // Its update should retry Sparks without reacting to unrelated events or stale wrappers.
 for (const type of ["card", "badge"]) {
   class Wrapper extends EventTarget {
-    constructor(name) { super(); this.localName = name; }
+    constructor(name) { super(); this.localName = name; this.listeners = []; }
+    addEventListener(type, listener, capture) {
+      this.listeners.push([type, capture === true || capture?.capture === true]);
+      super.addEventListener(type, listener, capture);
+    }
     load() {}
   }
   const wrapper = new Wrapper(type === "card" ? "hui-card" : "hui-badge");
@@ -194,6 +198,7 @@ for (const type of ["card", "badge"]) {
   forged._sparkController.updated = () => retries++;
   forged._sparkController.transformConfig = (config) => config;
   forged.forgeElement();
+  assert.deepEqual(wrapper.listeners, [["card-updated", true], ["badge-updated", true]], `${type} listens during capture`);
   wrapper.dispatchEvent(new Event(type === "card" ? "card-updated" : "badge-updated"));
   assert.equal(retries, 1, `${type} wrapper rebuild retries Spark targets`);
   forged._onForgedWrapperUpdated({ currentTarget: wrapper, composedPath: () => [{ localName: "hui-card" }] });

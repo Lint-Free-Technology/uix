@@ -1584,7 +1584,7 @@ export class UixForge extends LitElement {
   }
 
   // A lazy card or badge may rebuild after Spark target retries have ended.
-  // The wrapper's update event also covers nested wrappers inside stack cards.
+  // Capture also sees nested wrappers whose parent stops bubbling the event.
   private _onForgedWrapperUpdated = (event: Event) => {
     const source = event.composedPath()[0] as Element | undefined;
     if (!this.isConnected || !this.templatesReady || event.currentTarget !== this.forgedElement) return;
@@ -1600,8 +1600,8 @@ export class UixForge extends LitElement {
     // runtime configuration and is never written to dashboard configuration.
     if (this._mold.isCard()) {
       this.forgedElement = document.createElement("hui-card") as LovelaceElement;
-      this.forgedElement.addEventListener("card-updated", this._onForgedWrapperUpdated);
-      this.forgedElement.addEventListener("badge-updated", this._onForgedWrapperUpdated);
+      this.forgedElement.addEventListener("card-updated", this._onForgedWrapperUpdated, { capture: true });
+      this.forgedElement.addEventListener("badge-updated", this._onForgedWrapperUpdated, { capture: true });
       this.forgedElement.config = this.forgedElementConfig;
       !this._delayedHass && (this.forgedElement.hass = this.hass);
       this.forgedElement.preview = this._mold.isPreview();
@@ -1612,8 +1612,8 @@ export class UixForge extends LitElement {
     }
     if (this._mold.isBadge()) {
       this.forgedElement = document.createElement("hui-badge") as LovelaceElement;
-      this.forgedElement.addEventListener("card-updated", this._onForgedWrapperUpdated);
-      this.forgedElement.addEventListener("badge-updated", this._onForgedWrapperUpdated);
+      this.forgedElement.addEventListener("card-updated", this._onForgedWrapperUpdated, { capture: true });
+      this.forgedElement.addEventListener("badge-updated", this._onForgedWrapperUpdated, { capture: true });
       this.forgedElement.config = this._builtInBlankBadgeConfig();
       !this._delayedHass && (this.forgedElement.hass = this.hass);
       this.forgedElement.preview = this._mold.isPreview();

@@ -30,7 +30,18 @@ function mockRequire(name) {
 new Function("require", "module", "exports", code)(mockRequire, moduleObj, moduleObj.exports);
 
 (async () => {
-  const root = new EventTarget();
+  class RecordingRoot extends EventTarget {
+    constructor() { super(); this.added = []; this.removed = []; }
+    addEventListener(type, listener, capture) {
+      this.added.push([type, capture === true || capture?.capture === true]);
+      super.addEventListener(type, listener, capture);
+    }
+    removeEventListener(type, listener, capture) {
+      this.removed.push([type, capture === true || capture?.capture === true]);
+      super.removeEventListener(type, listener, capture);
+    }
+  }
+  const root = new RecordingRoot();
   const uix = new moduleObj.exports.Uix();
   uix.parentNode = root;
   uix._fixed_styles = { "late-card $ .target": "color: red" };
@@ -38,6 +49,7 @@ new Function("require", "module", "exports", code)(mockRequire, moduleObj, modul
   uix._style_child = async () => { attempts++; return []; };
   await uix._connect();
   assert.equal(attempts, 1, "initial selector attempt");
+  assert.deepEqual(root.added, [["card-updated", true], ["badge-updated", true]], "wrapper updates use capture");
 
   function dispatch(type, source) {
     const event = new Event(type);
@@ -53,6 +65,8 @@ new Function("require", "module", "exports", code)(mockRequire, moduleObj, modul
   await uix._disconnect();
   dispatch("card-updated", "hui-card");
   assert.equal(attempts, 3, "listener removed on disconnect");
+  assert.ok(root.removed.some(([type, capture]) => type === "card-updated" && capture === true), "card listener is removed with capture");
+  assert.ok(root.removed.some(([type, capture]) => type === "badge-updated" && capture === true), "badge listener is removed with capture");
 
   const detached = new moduleObj.exports.Uix();
   detached.parentNode = new EventTarget();
