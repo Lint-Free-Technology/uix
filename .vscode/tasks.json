@@ -84,7 +84,7 @@
     {
       "label": "pytest: All tests",
       "type": "shell",
-      "command": "source .venv/bin/activate && source .ha_env 2>/dev/null; pytest tests/",
+      "command": "source .venv/bin/activate && { source .ha_env 2>/dev/null || true; } && pytest tests/smoke && pytest tests/feature && pytest tests/visual/test_scenarios.py",
       "group": "test",
       "problemMatcher": [],
       "presentation": {
@@ -95,7 +95,7 @@
     {
       "label": "pytest: All tests (Update)",
       "type": "shell",
-      "command": "source .venv/bin/activate && source .ha_env 2>/dev/null; SNAPSHOT_UPDATE=1 DOC_IMAGE_UPDATE=1 pytest tests/",
+      "command": "source .venv/bin/activate && { source .ha_env 2>/dev/null || true; } && pytest tests/smoke && pytest tests/feature && SNAPSHOT_UPDATE=1 pytest tests/visual/test_scenarios.py",
       "group": "test",
       "problemMatcher": [],
       "presentation": {
@@ -106,7 +106,18 @@
     {
       "label": "pytest: Smoke tests (no scenarios)",
       "type": "shell",
-      "command": "source .venv/bin/activate && source .ha_env 2>/dev/null; pytest @tests/smoke.txt",
+      "command": "source .venv/bin/activate && { source .ha_env 2>/dev/null || true; } && pytest tests/smoke",
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: Feature tests",
+      "type": "shell",
+      "command": "source .venv/bin/activate && { source .ha_env 2>/dev/null || true; } && pytest tests/feature",
       "group": "test",
       "problemMatcher": [],
       "presentation": {

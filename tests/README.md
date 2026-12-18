@@ -1,9 +1,6 @@
 # UIX Tests
 
-Automated tests for the UIX integration. Tests spin up a real Home Assistant
-instance inside a Docker container (via
-[ha-testcontainer](https://github.com/Lint-Free-Technology/ha-testcontainer))
-and exercise UIX with a real browser (via [Playwright](https://playwright.dev/python/)).
+Automated tests for the UIX integration include unit, feature, and visual checks. Tests that need Home Assistant use a Docker container (via [ha-testcontainer](https://github.com/Lint-Free-Technology/ha-testcontainer)) and may exercise UIX in a real browser (via [Playwright](https://playwright.dev/python/)).
 
 ---
 
@@ -26,31 +23,41 @@ and exercise UIX with a real browser (via [Playwright](https://playwright.dev/py
 
 All commands should be run from the **repository root**.
 
-### Run everything
+### Run the test suites
+
+The VS Code **pytest: All tests** task runs smoke, feature, and visual scenario tests in that order. It stops if smoke or feature tests fail. The **pytest: All tests (Update)** task runs the same stages and updates visual snapshots in the final stage.
 
 ```bash
-pytest tests/
+pytest tests/smoke && pytest tests/feature && pytest tests/visual/test_scenarios.py
 ```
 
-### Smoke tests only (no Lovelace scenarios)
+Documentation image generation and the documentation audit have separate tasks and are not included in these suites.
+
+### Smoke tests
+
+Smoke tests check basic startup and essential compatibility. Run them with:
 
 ```bash
-pytest @tests/smoke.txt
+pytest tests/smoke
 # or:
 make smoke
 ```
 
-The shared selection is maintained in [`smoke.txt`](smoke.txt), with one test
-path per line relative to the repository root. Add new smoke test files there;
-the VS Code **pytest: Smoke tests (no scenarios)** task and `make smoke` use
-the same list. It includes the Web Awesome compatibility regression test.
+### Feature tests
 
-This uses pytest's [argument-file support](https://docs.pytest.org/en/stable/how-to/usage.html#read-arguments-from-file)
-(pytest 8.2+, included in the test dependencies). Additional filters work as
-usual, for example `pytest @tests/smoke.txt -k webawesome`.
+Feature tests cover specific behavior, regressions, and integration. Run them with:
 
-The suite includes browser/HA checks. Source `.ha_env` first to reuse a
-persistent Home Assistant instance, as described below.
+```bash
+pytest tests/feature
+# or:
+make feature
+```
+
+Place each new Python test module in [`tests/smoke/`](smoke/) or [`tests/feature/`](feature/). The scenario runner and documentation-only runners have separate tasks. The smoke suite checks that other Python test modules are in one of the suite folders.
+
+Additional filters work as usual, for example `pytest tests/feature -k forge`.
+
+Both suites include browser or Home Assistant checks. Source `.ha_env` first to reuse a persistent Home Assistant instance, as described below.
 
 ### Run all visual scenarios
 
@@ -77,7 +84,7 @@ pytest tests/visual/test_scenarios.py -k forge
 ### Pin a specific HA version
 
 ```bash
-HA_VERSION=2024.6.0 pytest tests/
+HA_VERSION=2024.6.0 pytest tests/feature
 ```
 
 By default, the harness reads `tests/HA_VERSION`. To change the default version
@@ -135,7 +142,8 @@ end of the session — it keeps running until you press Ctrl-C in Terminal 1.
 ```
 tests/
 ├── conftest.py                       # Session-scoped HA container + Lovelace dashboard fixtures
-├── smoke.txt                         # Shared smoke-suite selection for pytest, Make, and VS Code
+├── smoke/                            # Startup and compatibility smoke suite
+├── feature/                          # Feature and regression suite
 ├── test_doc_audit.py                 # Doc-image audit — checks all PNG/GIF refs are tracked
 ├── doc-image-audit-exclusions.txt    # Paths excluded from the audit (hand-crafted images)
 ├── ha-config/
