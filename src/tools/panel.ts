@@ -1,6 +1,8 @@
 import { LitElement, css, html } from "lit";
+import { consume } from "@lit/context";
 import { customElement, property, state } from "lit/decorators.js";
 import "./state";
+import { internationalizationContext, localize } from "./support";
 
 @customElement("uix-tools-panel")
 class UixToolsPanel extends LitElement {
@@ -8,6 +10,21 @@ class UixToolsPanel extends LitElement {
   @property({ type: Boolean }) narrow = false;
   @state() private ready = false;
   @state() private loadError = false;
+  @state() @consume({ context: internationalizationContext, subscribe: true })
+  private i18n?: any;
+  private translationLanguage?: string;
+
+  protected updated(changed: Map<PropertyKey, unknown>) {
+    super.updated(changed);
+    if (!changed.has("i18n") || !this.i18n?.language || this.translationLanguage === this.i18n.language) return;
+    const language = this.i18n.language;
+    this.translationLanguage = language;
+    // A custom panel does not automatically load the config translation fragment.
+    void this.i18n.loadFragmentTranslation("config").catch((error: unknown) => {
+      if (this.translationLanguage === language) this.translationLanguage = undefined;
+      console.warn("UIX Tools could not load Home Assistant config translations", error);
+    });
+  }
 
   async connectedCallback() {
     super.connectedCallback();
@@ -38,7 +55,7 @@ class UixToolsPanel extends LitElement {
       <ha-tab-group slot="subRow">
         <ha-tab-group-tab slot="nav" panel="states" .active=${true}>
           <a href="/uix-tools" @click=${(event: Event) => event.preventDefault()}>
-            ${this.hass?.localize?.("ui.panel.config.tools.tabs.states.title") || "States"}
+            ${this.i18n ? localize(this.i18n, "ui.panel.config.tools.tabs.states.title") : "States"}
           </a>
         </ha-tab-group-tab>
       </ha-tab-group>
