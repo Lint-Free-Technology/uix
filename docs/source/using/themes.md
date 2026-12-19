@@ -354,6 +354,44 @@ UIX starts loading fonts without waiting to apply styles. Identical entries are 
 
 `uix-fonts` accepts a static YAML mapping without templates. It does not insert CSS or `<style>` elements into the document head.
 
+## Media sources
+
+!!! info
+    Media sources available in 10.1.0-beta.1
+
+Use `uix-media-source` to resolve named Home Assistant media sources into CSS variables. The outer value is a YAML string containing a mapping. Each entry is either a media-source ID, a template returning one, or a mapping with `template` and an optional `refresh` interval.
+
+```yaml
+my-theme:
+  uix-theme: my-theme
+  uix-media-source: |
+    james_bond: >
+      {% set person = 'person.james_bond' %}
+      {% set id = states[person].object_id %}
+      {% set path = 'media-source://media_source/local/images/people/' %}
+      {% set ext = '_not_home.png' if states(person) == 'not_home' else '.jpg' %}
+      {{ path }}{{ id }}{{ ext }}
+    room:
+      template: "media-source://media_source/local/images/room.jpg"
+      refresh: 6h
+```
+
+Names may contain letters, numbers and underscores and are independent of entity IDs. UIX subscribes to each template, resolves its latest result using the current browser's Home Assistant connection, and sets two inherited variables on the document root. For `james_bond`, `--uix-media-source-james_bond` contains a quoted URL for UIX features that read a plain URL, while `--uix-media-source-james_bond-url` contains a CSS `url(...)` value for image properties.
+
+```css
+background-image: var(--uix-media-source-james_bond-url, url("/local/fallback.jpg"));
+```
+
+The variables are available to ordinary CSS in the same document, including inside shadow roots, subject to normal inheritance and local overrides. They cannot be used directly as HTML attributes or JavaScript configuration values. A separate iframe has its own document and registry.
+
+Templates receive the usual UIX `user`, `browser`, `panel` and `hash` variables. UIX clears both variables when a template returns an empty or invalid media-source ID or resolution fails, allowing CSS fallbacks to apply. It retries failed resolutions while the entry is active. When the source changes, the previous result is cleared until the new source resolves.
+
+Media-source templates can call macros from the selected global theme's `uix-macros-yaml`. Add `{# uix.debug #}` to a template to log its binding and updates, as described in [Templates](templates.md).
+
+`refresh` accepts a positive duration with an `s`, `m`, `h` or `d` suffix, between one second and 24 days. It defaults to `23h`; choose a shorter interval if a provider's URLs expire sooner. Providers do not generally report their URL expiry, so an interval cannot guarantee a URL remains valid. UIX also refreshes when the connection returns or the browser tab becomes visible. Resolved URLs can grant access to private media; do not share them.
+
+Media sources follow the global theme and mode in the same way as `uix-fonts`. A mode's `uix-media-source` replaces the base mapping. Entries are active for the selected theme even when no CSS currently uses them. Changing themes or removing entries clears their variables and subscriptions.
+
 ## Dialogs
 
 `uix-dialog` and `uix-dialog-yaml` apply to styles rooted in the dialog element of dialogs which may be `ha-dialog`, `ha-adaptive-dialog`, or `ha-drawer` (notification uses a dialog with an element using the drawer type). Dialogs will also have their class set to `type-<dialog-type>` where `<dialog-type>` will be the dialog element name with any `ha-` prefix stripped. e.g. UIX will append `type-dialog-box` to dialog boxes as used by alerts and other dialog boxes. The Home Assistant dialog manager places dialogs in the shadow root of the top `<home-assistant>` element. The active dialog will be the last child of the shadow root. To view what dialog you wish to target, review the last child of this shadow root node.

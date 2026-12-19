@@ -80,6 +80,16 @@ uix-test-view-bg-shorthand:
       --uix-view-background: linear-gradient(135deg, teal 0%, purple 100%);
     }
 
+uix-test-view-bg-visibility:
+  uix-theme: uix-test-view-bg-visibility
+  ha-panel-background: "rgb(15, 20, 25)"
+  lovelace-background: "rgb(15, 20, 25)"
+  uix-drawer: |
+    :host {
+      --uix-view-background: rgb(17, 201, 61);
+      --uix-view-background-cover: full;
+    }
+
 uix-doc-red-classes:
   uix-theme: uix-doc-red-classes
   primary-text-color: red
@@ -452,3 +462,16 @@ uix-font-theme:
 
   ha-font-family-body: "ChicagoFLF"
   ha-font-family-heading: "ChicagoFLF"
+uix-test-media-source:
+  uix-theme: uix-test-media-source
+  uix-media-source: |
+    portrait: >
+      {{ 'media-source://media_source/local/birthday.jpg' }}
+  uix-root: |
+    :host {
+      --uix-image-for-light_bed_light: var(--uix-media-source-portrait);
+    }
+  uix-drawer: |
+    :host {
+      --uix-view-background-image: var(--uix-media-source-portrait);
+    }
