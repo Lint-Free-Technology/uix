@@ -9,7 +9,7 @@ import { apiContext, configContext, internationalizationContext, registriesConte
 import "./renderer";
 type HassEntities = any; type HassEntity = any; type HassEntityAttributeBase = any; type CSSResultGroup = any; type HomeAssistant = any; type HomeAssistantRegistries = any; type HaYamlEditor = any; type HaInput = any; type HaInputSearch = any; type HASSDomTargetEvent<T> = any; type ContextType<T> = any;
 // Use virtualizer after threshold to avoid performance issues
-// NOTE: If virtualizer is used when filtered entiity state
+// NOTE: If virtualizer is used when filtered entity state
 // array size is 1, the virtualizer will scroll up the page on
 // render updates until the view matches to near the top of the
 // virtualized list, an undesirable effect.
