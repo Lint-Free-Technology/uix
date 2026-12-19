@@ -35,9 +35,38 @@ class UixToolsPanel extends LitElement {
     return html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
       <ha-menu-button slot="navigationIcon" .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
       <div slot="title">UIX Tools</div>
-      <ha-tab-group slot="subRow"><ha-tab-group-tab slot="nav" panel="states" active>States</ha-tab-group-tab></ha-tab-group>
+      <ha-tab-group slot="subRow">
+        <ha-tab-group-tab slot="nav" panel="states" .active=${true}>
+          <a href="/uix-tools" @click=${(event: Event) => event.preventDefault()}>
+            ${this.hass?.localize?.("ui.panel.config.tools.tabs.states.title") || "States"}
+          </a>
+        </ha-tab-group-tab>
+      </ha-tab-group>
       ${this.loadError ? html`<p>Unable to load Home Assistant components.</p>` : this.ready ? html`<uix-tools-state .hass=${this.hass} .narrow=${this.narrow}></uix-tools-state>` : html`<p>Loading…</p>`}
     </ha-top-app-bar-fixed>`;
   }
-  static styles = css`:host { display: block; height: 100%; }`;
+  static styles = css`
+    :host {
+      display: block;
+      height: 100%;
+      --app-header-background-color: var(--sidebar-background-color);
+      --app-header-text-color: var(--sidebar-text-color);
+      --app-header-border-bottom: 1px solid var(--divider-color);
+    }
+
+    ha-tab-group {
+      --ha-tab-active-text-color: var(--app-header-text-color, var(--primary-text-color));
+      --ha-tab-indicator-color: var(--app-header-text-color, var(--primary-text-color));
+      --ha-tab-track-color: transparent;
+    }
+
+    ha-tab-group-tab::part(base) { padding: 0; }
+    ha-tab-group-tab a {
+      color: inherit;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      padding: 1em 1.5em;
+    }
+  `;
 }

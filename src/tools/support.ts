@@ -7,7 +7,30 @@ export const internationalizationContext = createContext<any>("hassInternational
 export const apiContext = createContext<any>("hassApi");
 export const configContext = createContext<any>("hassConfig");
 export const formattersContext = createContext<any>("hassFormatters");
-export const haStyle = css`:host { color: var(--primary-text-color); font-family: var(--primary-font-family); }`;
+// Typography shared by Home Assistant's tools-state and renderer.
+export const haStyle = css`
+  :host {
+    color: var(--primary-text-color);
+    font-family: var(--ha-font-family-body);
+    -webkit-font-smoothing: var(--ha-font-smoothing);
+    -moz-osx-font-smoothing: var(--ha-moz-osx-font-smoothing);
+    font-size: var(--ha-font-size-m);
+    font-weight: var(--ha-font-weight-normal);
+    line-height: var(--ha-line-height-normal);
+  }
+
+  h1 {
+    font-family: var(--ha-font-family-heading);
+    -webkit-font-smoothing: var(--ha-font-smoothing);
+    -moz-osx-font-smoothing: var(--ha-moz-osx-font-smoothing);
+    font-size: var(--ha-font-size-2xl);
+    font-weight: var(--ha-font-weight-normal);
+    line-height: var(--ha-line-height-condensed);
+  }
+
+  a { color: var(--primary-color); }
+  .secondary { color: var(--secondary-text-color); }
+`;
 export const computeAreaName = (area: any) => area.name?.trim();
 export const computeDeviceName = (device: any) => (device.name_by_user || device.name)?.trim();
 export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
