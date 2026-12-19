@@ -415,7 +415,7 @@ class HaPanelDevState extends LitElement {
   private _expandedChanged(ev) {
     this._expanded = ev.detail.expanded;
     if (!ev.detail.expanded) {
-      // lit-virtulizer in state renderer will not show items
+      // uix-tools-virtualizer in state renderer will not show items
       // if none were in view when panel was expanded
       // so we fire scroll event to trigger a re-render
       setTimeout(() => {

@@ -181,7 +181,13 @@ class HaPanelDevStateRenderer extends LitElement {
               <div class="id-name-row">
                 <ha-svg-icon
                   @click=${this._copyEntity}
+                  @keydown=${this._iconKeyDown}
+                  role="button"
+                  tabindex="0"
                   .entity=${item}
+                  aria-label=${localize(this._i18n,
+                    "ui.panel.config.tools.tabs.states.copy_id"
+                  )}
                   alt=${localize(this._i18n, 
                     "ui.panel.config.tools.tabs.states.copy_id"
                   )}
@@ -197,7 +203,13 @@ class HaPanelDevStateRenderer extends LitElement {
               <div class="id-name-row">
                 <ha-svg-icon
                   @click=${this._entityMoreInfo}
+                  @keydown=${this._iconKeyDown}
+                  role="button"
+                  tabindex="0"
                   .entity=${item}
+                  aria-label=${localize(this._i18n,
+                    "ui.panel.config.tools.tabs.states.more_info"
+                  )}
                   alt=${localize(this._i18n, 
                     "ui.panel.config.tools.tabs.states.more_info"
                   )}
@@ -250,6 +262,13 @@ class HaPanelDevStateRenderer extends LitElement {
     }
 
     return output;
+  }
+
+  private _iconKeyDown(ev: KeyboardEvent) {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      (ev.currentTarget as HTMLElement).click();
+    }
   }
 
   private _copyEntity = async (
@@ -415,6 +434,11 @@ class HaPanelDevStateRenderer extends LitElement {
           margin-right: var(--ha-space-2);
           margin-inline-end: var(--ha-space-2);
           margin-inline-start: initial;
+        }
+
+        .entities ha-svg-icon:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 2px;
         }
 
         .entities a {

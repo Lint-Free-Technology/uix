@@ -34,7 +34,38 @@ export const haStyle = css`
 export const computeAreaName = (area: any) => area.name?.trim();
 export const computeDeviceName = (device: any) => (device.name_by_user || device.name)?.trim();
 export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export const copyToClipboard = (value: string) => navigator.clipboard.writeText(value);
+export const copyToClipboard = async (value: string, rootEl?: HTMLElement): Promise<void> => {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // Clipboard access can be unavailable on HTTP or denied by the browser.
+    }
+  }
+
+  let active = document.activeElement as HTMLElement | null;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement as HTMLElement;
+  }
+  const root = rootEl || active?.getRootNode() || document.body;
+  const container = root.nodeType === Node.DOCUMENT_NODE ? document.body : root;
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "0";
+  textarea.style.opacity = "0";
+  container.appendChild(textarea);
+  try {
+    textarea.select();
+    if (!document.execCommand("copy")) throw new Error("Copy to clipboard failed");
+  } finally {
+    textarea.remove();
+    active?.focus();
+  }
+};
 export const formatDateTimeWithSeconds = (date: Date, locale: any, config: any) => {
   const timeZone = locale?.time_zone === "local" ? undefined : config?.time_zone;
   let hour12: boolean | undefined;
