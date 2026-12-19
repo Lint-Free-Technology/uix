@@ -1,12 +1,16 @@
 import { load, YAML11_SCHEMA } from "js-yaml";
 import { hass, isFramePanel } from "./hass";
-import { getKnownPanelState, getPanelState } from "./panel";
-import { standardTemplateVariables } from "./templates";
+import { bind_template, hasTemplate, unbind_template } from "./templates";
+import { buildMacros } from "./macros";
 import { normalizeThemeName } from "./theme_utils";
 
 const DEFAULT_INTERVAL = 23 * 60 * 60 * 1000;
 const RETRY_INTERVAL = 60 * 1000;
 const MAX_INTERVAL = 0x7fffffff;
+
+function isMediaTemplate(template: string): boolean {
+  return hasTemplate(template) || template.includes("{#");
+}
 
 type Entry = {
   name: string;
@@ -18,7 +22,7 @@ type Entry = {
   timer?: number;
   subscriptionRetry?: number;
   binding?: number;
-  unsubscribe?: () => Promise<void>;
+  callback?: (value: string) => void;
 };
 
 /** Decode the quoted URL emitted by ThemeMediaSource; keep existing plain values unchanged. */
@@ -48,6 +52,7 @@ function interval(value: unknown): number {
 export class ThemeMediaSource {
   private entries = new Map<string, Entry>();
   private config: unknown;
+  private macroConfig: unknown;
 
   constructor() {
     document.addEventListener("uix-update", (event: Event) => {
@@ -67,9 +72,22 @@ export class ThemeMediaSource {
     };
     const selectedTheme = definition(selected);
     const name = normalizeThemeName(selectedTheme["uix-theme"]) || normalizeThemeName(selectedTheme["card-mod-theme"]) || selected;
-    const config = definition(name)["uix-media-source"];
-    if (config === this.config) return;
+    const theme = definition(name);
+    const config = theme["uix-media-source"];
+    const macroConfig = theme["uix-macros-yaml"];
+    if (config === this.config && macroConfig === this.macroConfig) return;
     this.config = config;
+    this.macroConfig = macroConfig;
+    let macros = {};
+    if (macroConfig) {
+      try {
+        const parsed = load(String(macroConfig), { schema: YAML11_SCHEMA });
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected a YAML mapping");
+        macros = parsed;
+      } catch (error) {
+        console.warn("UIX: Invalid uix-macros-yaml configuration:", error);
+      }
+    }
     const desired = new Map<string, { template: string; interval: number }>();
     if (config !== undefined && config !== "") {
       try {
@@ -81,7 +99,7 @@ export class ThemeMediaSource {
             if (!/^[a-zA-Z0-9_]+$/.test(key)) throw new Error("Names must contain only letters, numbers and underscores");
             const options = typeof value === "string" ? { template: value } : value as Record<string, unknown>;
             if (!options || typeof options !== "object" || Array.isArray(options) || Object.keys(options).some(k => k !== "template" && k !== "refresh") || typeof options.template !== "string" || !options.template.trim()) throw new Error("Expected a media source string or a mapping with template and optional refresh");
-            desired.set(key, { template: options.template, interval: interval(options.refresh) });
+            desired.set(key, { template: `${buildMacros(macros, options.template)}${options.template}`, interval: interval(options.refresh) });
           } catch (error) {
             console.warn(`UIX: Invalid uix-media-source entry ${key}:`, error);
           }
@@ -107,7 +125,7 @@ export class ThemeMediaSource {
   refresh(): void {
     for (const entry of this.entries.values()) {
       if (entry.source) void this.resolve(entry);
-      if (!entry.unsubscribe && entry.binding === undefined && (entry.template.includes("{{") || entry.template.includes("{%"))) {
+      if (!entry.callback && entry.binding === undefined && isMediaTemplate(entry.template)) {
         window.clearTimeout(entry.subscriptionRetry);
         entry.subscriptionRetry = undefined;
         void this.bind(entry);
@@ -117,10 +135,10 @@ export class ThemeMediaSource {
 
   private rebind(): void {
     for (const entry of this.entries.values()) {
-      if (!entry.template.includes("{{") && !entry.template.includes("{%")) continue;
+      if (!isMediaTemplate(entry.template)) continue;
       entry.generation++;
-      void entry.unsubscribe?.();
-      entry.unsubscribe = undefined;
+      if (entry.callback) unbind_template(entry.callback);
+      entry.callback = undefined;
       entry.binding = undefined;
       window.clearTimeout(entry.subscriptionRetry);
       entry.subscriptionRetry = undefined;
@@ -132,23 +150,22 @@ export class ThemeMediaSource {
   private async bind(entry: Entry): Promise<void> {
     if (entry.binding !== undefined) return;
     const generation = ++entry.generation;
-    if (!entry.template.includes("{{") && !entry.template.includes("{%")) {
+    if (!isMediaTemplate(entry.template)) {
       this.setSource(entry, entry.template);
       return;
     }
     entry.binding = generation;
     try {
-      const hs = await hass();
-      const panel = isFramePanel() ? getKnownPanelState() : await getPanelState();
-      if (!this.current(entry, generation)) return;
-      const unsubscribe = await hs.connection.subscribeMessage((result: any) => {
+      const callback = (value: string) => {
         if (!this.current(entry, generation)) return;
-        this.setSource(entry, result.error ? "" : String(result.result ?? ""));
-      }, { type: "render_template", template: entry.template, variables: standardTemplateVariables(hs, {}, panel), report_errors: true });
-      if (!this.current(entry, generation)) { void unsubscribe(); return; }
-      entry.unsubscribe = unsubscribe;
+        this.setSource(entry, String(value ?? ""));
+      };
+      entry.callback = callback;
+      await bind_template(callback, entry.template, {}, "", isFramePanel(), true);
+      if (!this.current(entry, generation)) { unbind_template(callback); return; }
     } catch (error) {
       if (this.current(entry, generation)) {
+        entry.callback = undefined;
         console.warn(`UIX: Unable to subscribe to media source ${entry.name}; retrying:`, error);
         entry.subscriptionRetry = window.setTimeout(() => {
           entry.subscriptionRetry = undefined;
@@ -214,7 +231,7 @@ export class ThemeMediaSource {
     entry.source = "";
     window.clearTimeout(entry.timer);
     window.clearTimeout(entry.subscriptionRetry);
-    void entry.unsubscribe?.();
+    if (entry.callback) unbind_template(entry.callback);
     this.publish(entry, "");
   }
 }

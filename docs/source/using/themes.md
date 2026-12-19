@@ -386,6 +386,8 @@ The variables are available to ordinary CSS in the same document, including insi
 
 Templates receive the usual UIX `user`, `browser`, `panel` and `hash` variables. UIX clears both variables when a template returns an empty or invalid media-source ID or resolution fails, allowing CSS fallbacks to apply. It retries failed resolutions while the entry is active. When the source changes, the previous result is cleared until the new source resolves.
 
+Media-source templates can call macros from the selected global theme's `uix-macros-yaml`. Add `{# uix.debug #}` to a template to log its binding and updates, as described in [Templates](templates.md).
+
 `refresh` accepts a positive duration with an `s`, `m`, `h` or `d` suffix, between one second and 24 days. It defaults to `23h`; choose a shorter interval if a provider's URLs expire sooner. Providers do not generally report their URL expiry, so an interval cannot guarantee a URL remains valid. UIX also refreshes when the connection returns or the browser tab becomes visible. Resolved URLs can grant access to private media; do not share them.
 
 Media sources follow the global theme and mode in the same way as `uix-fonts`. A mode's `uix-media-source` replaces the base mapping. Entries are active for the selected theme even when no CSS currently uses them. Changing themes or removing entries clears their variables and subscriptions.

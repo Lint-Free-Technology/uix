@@ -110,10 +110,12 @@ export async function bind_template(
   callback: (string) => void,
   template: string,
   variables: object,
-  defaultValue = ""
+  defaultValue = "",
+  useKnownPanelState = false,
+  awaitSubscription = false
 ): Promise<void> {
   const hs = await hass();
-  const panelState = await getPanelState();
+  const panelState = useKnownPanelState ? getKnownPanelState() : await getPanelState();
   const connection = hs.connection;
 
   variables = standardTemplateVariables(hs, variables, panelState);
@@ -179,6 +181,14 @@ export async function bind_template(
     cache.cooldownTimeoutID && clearTimeout(cache.cooldownTimeoutID);
     cache.cooldownTimeoutID = undefined;
   }
+  if (awaitSubscription) {
+    try {
+      await cache.unsubscribe;
+    } catch (error) {
+      if (cachedTemplates[cacheKey] === cache) delete cachedTemplates[cacheKey];
+      throw error;
+    }
+  }
 }
 
 export function unbind_template(
@@ -215,7 +225,7 @@ export function unbind_template(
             includesImageVars: cache.includesImageVars,
           });
           console.groupEnd();
-          cache.unsubscribe.then((unsubscribe) => unsubscribe());
+          cache.unsubscribe.then((unsubscribe) => unsubscribe(), () => {});
           return;
         }
         cache.cooldownTimeoutID = window.setTimeout(
@@ -246,7 +256,9 @@ async function unsubscribe_template(key: string) {
     console.groupEnd();
   }
   delete cachedTemplates[key];
-  await (
-    await cache.unsubscribe
-  )();
+  try {
+    await (await cache.unsubscribe)();
+  } catch (_error) {
+    // A failed subscription has nothing to unsubscribe.
+  }
 }
