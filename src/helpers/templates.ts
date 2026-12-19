@@ -28,11 +28,11 @@ interface RenderTemplateError {
 (window as any).uix_template_cache =
   (window as any).uix_template_cache || {};
 
-const cachedTemplates: Record<string, CachedTemplate> = (window as any)
+const cachedTemplates: Record<string | symbol, CachedTemplate> = (window as any)
   .uix_template_cache;
 
 function template_updated(
-  key: string,
+  key: string | symbol,
   result: RenderTemplateResult
 ): Promise<void> {
   const cache = cachedTemplates[key];
@@ -112,7 +112,8 @@ export async function bind_template(
   variables: object,
   defaultValue = "",
   useKnownPanelState = false,
-  awaitSubscription = false
+  awaitSubscription = false,
+  nonShared = false
 ): Promise<void> {
   const hs = await hass();
   const panelState = useKnownPanelState ? getKnownPanelState() : await getPanelState();
@@ -120,7 +121,7 @@ export async function bind_template(
 
   variables = standardTemplateVariables(hs, variables, panelState);
 
-  const cacheKey = JSON.stringify([template, variables]);
+  const cacheKey = nonShared ? Symbol("UIX non-shared template") : JSON.stringify([template, variables]);
   let cache = cachedTemplates[cacheKey];
   if (!cache) {
     let debug = false;
@@ -187,7 +188,7 @@ export async function bind_template(
     try {
       await cache.unsubscribe;
     } catch (error) {
-      if (cachedTemplates[cacheKey] === cache) delete cachedTemplates[cacheKey];
+      if (nonShared && cachedTemplates[cacheKey] === cache) delete cachedTemplates[cacheKey];
       throw error;
     }
   }
@@ -197,7 +198,8 @@ export function unbind_template(
   callback: (string) => void,
   immediate = false
 ): void {
-  for (const [key, cache] of Object.entries(cachedTemplates)) {
+  for (const key of Reflect.ownKeys(cachedTemplates)) {
+    const cache = cachedTemplates[key];
     if (cache.callbacks.has(callback)) {
       cache.callbacks.delete(callback);
       if (cache.callbacks.size == 0) {
@@ -244,7 +246,7 @@ export function unbind_template(
   }
 }
 
-async function unsubscribe_template(key: string) {
+async function unsubscribe_template(key: string | symbol) {
   const cache = cachedTemplates[key];
   if (!cache) return;
   if (cache.cooldownTimeoutID) {

@@ -30,6 +30,8 @@ const timers = new Map();
 let nextTimer = 1;
 let unsubscribed = 0;
 let subscriptionFailures = 0;
+let deferSubscription = false;
+let rejectSubscription;
 const listeners = {};
 const properties = new Map();
 global.CustomEvent = class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } };
@@ -53,7 +55,9 @@ const hs = {
   user: { name: 'Test' },
   connection: { async subscribeMessage(callback, message) {
     if (subscriptionFailures > 0) { subscriptionFailures--; throw new Error('disconnected'); }
-    callbacks.push(callback); messages.push(message); return async () => { unsubscribed++; };
+    callbacks.push(callback); messages.push(message);
+    if (deferSubscription) return new Promise((_resolve, reject) => { rejectSubscription = reject; });
+    return async () => { unsubscribed++; };
   } },
   callWS(message) { return new Promise((resolve, reject) => requests.push({ message, resolve, reject })); },
 };
@@ -173,32 +177,24 @@ window.addEventListener('uix-media-source-update', () => changes++);
   assert.equal(unsubscribed, 4);
   assert.equal(timers.size, 0);
 
-  // A media entry can share a subscription. Removing it must not disconnect
-  // another consumer, but removing the last consumer can unsubscribe now.
+  // A failing media subscription must not orphan an ordinary template
+  // consumer with identical template text and variables.
   const shared = `{{ states('sensor.shared') }}`;
   const consumerValues = [];
   const consumer = value => consumerValues.push(value);
   await templateModule.exports.bind_template(consumer, shared, {});
   const sharedIndex = callbacks.length - 1;
+  subscriptionFailures = 1;
   update(`person: "${shared}"`);
   await flush();
   assert.equal(callbacks.length, sharedIndex + 1);
-  update('{}');
-  await flush();
-  assert.equal(unsubscribed, 4);
   callbacks[sharedIndex]({ result: 'shared value' });
   assert.equal(consumerValues[consumerValues.length - 1], 'shared value');
-  templateModule.exports.unbind_template(consumer, true);
-  await flush();
-  assert.equal(unsubscribed, 5);
-
-  // An old subscription event must not reach a new cache entry with the same key.
-  update(`person: "${shared}"`);
+  assert.equal([...timers.values()][0].delay, 60000);
+  registry.refresh();
   await flush();
   const replacementIndex = callbacks.length - 1;
-  callbacks[sharedIndex]({ result: 'media-source://media_source/local/stale-shared.jpg' });
-  await flush();
-  assert.equal(requests.length, 6);
+  assert.equal(replacementIndex, sharedIndex + 1);
   callbacks[replacementIndex]({ result: 'media-source://media_source/local/current.jpg' });
   await flush();
   assert.equal(requests.length, 7);
@@ -206,15 +202,54 @@ window.addEventListener('uix-media-source-update', () => changes++);
     listener(new CustomEvent('uix-update', { detail: { variablesChanged: true } }));
   }
   await flush();
-  assert.equal(unsubscribed, 6);
+  assert.equal(unsubscribed, 5);
   assert.equal(callbacks.length, replacementIndex + 2);
   callbacks[replacementIndex]({ result: 'media-source://media_source/local/stale-rebind.jpg' });
   await flush();
   assert.equal(requests.length, 7);
   update('{}');
   await flush();
+  assert.equal(unsubscribed, 6);
+  callbacks[sharedIndex]({ result: 'still subscribed' });
+  assert.equal(consumerValues[consumerValues.length - 1], 'still subscribed');
+  templateModule.exports.unbind_template(consumer, true);
+  await flush();
   assert.equal(unsubscribed, 7);
   assert.equal(timers.size, 0);
+
+  // An awaited failure must not delete a shared cache and orphan its callbacks.
+  deferSubscription = true;
+  const first = () => {};
+  const second = () => {};
+  const failingTemplate = "{{ states('sensor.failure') }}";
+  await templateModule.exports.bind_template(first, failingTemplate, {});
+  const pending = templateModule.exports.bind_template(second, failingTemplate, {}, '', false, true);
+  pending.catch(() => {});
+  await flush();
+  const sharedCache = Object.values(window.uix_template_cache).find(entry => entry.template === failingTemplate);
+  assert.equal(sharedCache.callbacks.size, 2);
+  rejectSubscription(new Error('disconnected'));
+  await assert.rejects(pending, /disconnected/);
+  assert.ok(Object.values(window.uix_template_cache).includes(sharedCache));
+  assert.equal(sharedCache.callbacks.size, 2);
+  templateModule.exports.unbind_template(first, true);
+  templateModule.exports.unbind_template(second, true);
+  assert.equal(Object.values(window.uix_template_cache).includes(sharedCache), false);
+
+  // Identical non-shared bindings use distinct keys and both tear down.
+  deferSubscription = false;
+  const privateFirst = () => {};
+  const privateSecond = () => {};
+  await templateModule.exports.bind_template(privateFirst, shared, {}, '', false, true, true);
+  await templateModule.exports.bind_template(privateSecond, shared, {}, '', false, true, true);
+  const privateKeys = Object.getOwnPropertySymbols(window.uix_template_cache);
+  assert.equal(privateKeys.length, 2);
+  assert.notEqual(privateKeys[0], privateKeys[1]);
+  templateModule.exports.unbind_template(privateFirst, true);
+  templateModule.exports.unbind_template(privateSecond, true);
+  await flush();
+  assert.equal(Object.getOwnPropertySymbols(window.uix_template_cache).length, 0);
+  assert.equal(unsubscribed, 9);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """,
         ],

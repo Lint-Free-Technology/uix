@@ -161,7 +161,8 @@ export class ThemeMediaSource {
         this.setSource(entry, String(value ?? ""));
       };
       entry.callback = callback;
-      await bind_template(callback, entry.template, {}, "", isFramePanel(), true);
+      // Subscription failures and retries must not detach unrelated consumers.
+      await bind_template(callback, entry.template, {}, "", isFramePanel(), true, true);
       if (!this.current(entry, generation)) { unbind_template(callback, true); return; }
     } catch (error) {
       if (this.current(entry, generation)) {
