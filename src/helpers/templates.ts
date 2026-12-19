@@ -28,11 +28,11 @@ interface RenderTemplateError {
 (window as any).uix_template_cache =
   (window as any).uix_template_cache || {};
 
-const cachedTemplates: Record<string, CachedTemplate> = (window as any)
+const cachedTemplates: Record<string | symbol, CachedTemplate> = (window as any)
   .uix_template_cache;
 
 function template_updated(
-  key: string,
+  key: string | symbol,
   result: RenderTemplateResult
 ): Promise<void> {
   const cache = cachedTemplates[key];
@@ -110,15 +110,18 @@ export async function bind_template(
   callback: (string) => void,
   template: string,
   variables: object,
-  defaultValue = ""
+  defaultValue = "",
+  useKnownPanelState = false,
+  awaitSubscription = false,
+  nonShared = false
 ): Promise<void> {
   const hs = await hass();
-  const panelState = await getPanelState();
+  const panelState = useKnownPanelState ? getKnownPanelState() : await getPanelState();
   const connection = hs.connection;
 
   variables = standardTemplateVariables(hs, variables, panelState);
 
-  const cacheKey = JSON.stringify([template, variables]);
+  const cacheKey = nonShared ? Symbol("UIX non-shared template") : JSON.stringify([template, variables]);
   let cache = cachedTemplates[cacheKey];
   if (!cache) {
     let debug = false;
@@ -149,7 +152,9 @@ export async function bind_template(
       callbacks: new Set([callback]),
       debug,
       unsubscribe: connection.subscribeMessage(
-        (result: RenderTemplateResult) => template_updated(cacheKey, result),
+        (result: RenderTemplateResult) => {
+          if (cachedTemplates[cacheKey] === cache) template_updated(cacheKey, result);
+        },
         {
           type: "render_template",
           template,
@@ -179,16 +184,26 @@ export async function bind_template(
     cache.cooldownTimeoutID && clearTimeout(cache.cooldownTimeoutID);
     cache.cooldownTimeoutID = undefined;
   }
+  if (awaitSubscription) {
+    try {
+      await cache.unsubscribe;
+    } catch (error) {
+      if (nonShared && cachedTemplates[cacheKey] === cache) delete cachedTemplates[cacheKey];
+      throw error;
+    }
+  }
 }
 
 export function unbind_template(
-  callback: (string) => void
+  callback: (string) => void,
+  immediate = false
 ): void {
-  for (const [key, cache] of Object.entries(cachedTemplates)) {
+  for (const key of Reflect.ownKeys(cachedTemplates)) {
+    const cache = cachedTemplates[key];
     if (cache.callbacks.has(callback)) {
       cache.callbacks.delete(callback);
       if (cache.callbacks.size == 0) {
-        if (cache.debug) {
+        if (cache.debug && !immediate && !document.hidden) {
           console.groupCollapsed(
             "UIX: Template unbound and will be unsubscribed after cooldown"
           );
@@ -205,17 +220,19 @@ export function unbind_template(
         // after hass.connection is suspended causing the unsubscribe to never happen and lead to duplicate subscriptions 
         // which will match the same template and variables and cause multiple callbacks to be called for the same template update.
         // So when document is hidden we unsubscribe immediately instead of waiting for the cooldown.
-        if (document.hidden) {
+        if (immediate || document.hidden) {
           delete cachedTemplates[key];
-          console.groupCollapsed("UIX: Unsubscribing template immediately due to document hidden");
-          console.log( { 
-            template: cache.template, 
-            variables: cache.variables,
-            includesIconVars: cache.includesIconVars,
-            includesImageVars: cache.includesImageVars,
-          });
-          console.groupEnd();
-          cache.unsubscribe.then((unsubscribe) => unsubscribe());
+          if (cache.debug) {
+            console.groupCollapsed("UIX: Unsubscribing template immediately");
+            console.log( {
+              template: cache.template,
+              variables: cache.variables,
+              includesIconVars: cache.includesIconVars,
+              includesImageVars: cache.includesImageVars,
+            });
+            console.groupEnd();
+          }
+          cache.unsubscribe.then((unsubscribe) => unsubscribe(), () => {});
           return;
         }
         cache.cooldownTimeoutID = window.setTimeout(
@@ -229,7 +246,7 @@ export function unbind_template(
   }
 }
 
-async function unsubscribe_template(key: string) {
+async function unsubscribe_template(key: string | symbol) {
   const cache = cachedTemplates[key];
   if (!cache) return;
   if (cache.cooldownTimeoutID) {
@@ -246,7 +263,9 @@ async function unsubscribe_template(key: string) {
     console.groupEnd();
   }
   delete cachedTemplates[key];
-  await (
-    await cache.unsubscribe
-  )();
+  try {
+    await (await cache.unsubscribe)();
+  } catch (_error) {
+    // A failed subscription has nothing to unsubscribe.
+  }
 }
