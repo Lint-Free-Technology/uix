@@ -1,3 +1,4 @@
+from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
@@ -5,6 +6,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     DOMAIN,
     FRONTEND_SCRIPT_URL,
+    FRONTEND_SCRIPT_TOOLS_PANEL,
     EVENT_FOUNDRIES_UPDATED,
     CONF_UIX_LOCK_FILES,
     DATA_PRIVATE_LOCK_FILES,
@@ -16,6 +18,7 @@ from .const import (
 from .helpers import check_frontend_secret_references
 from .yaml_loader import clear_blocked_secret_issue, report_blocked_secret
 from .frontend import (
+    async_get_frontend_asset_snapshot,
     async_register_frontend_script_resource,
     async_register_static_path, 
     async_remove_frontend_script_resource
@@ -35,6 +38,21 @@ async def _async_initialize_integration(
     """Initialize the integration."""
     await async_register_frontend_script_resource(hass, FRONTEND_SCRIPT_URL)
     await async_sync_custom_sidebar_panels(hass, config_entry.options)
+    snapshot = await async_get_frontend_asset_snapshot(hass)
+    ha_frontend.async_register_built_in_panel(
+        hass,
+        "custom",
+        frontend_url_path="uix-tools",
+        sidebar_title="UIX Tools",
+        sidebar_icon="mdi:tools",
+        require_admin=True,
+        config={
+            "_panel_custom": {
+                "name": "uix-tools-panel",
+                "module_url": f"/{DOMAIN}/{FRONTEND_SCRIPT_TOOLS_PANEL}?v={snapshot.version}",
+            },
+        },
+    )
 
     return True
 
@@ -42,6 +60,7 @@ async def _async_cleanup_integration(
     hass: HomeAssistant,
 ) -> bool:
     """Cleanup the integration."""
+    ha_frontend.async_remove_panel(hass, "uix-tools", warn_if_unknown=False)
     async_remove_custom_sidebar_panels(hass)
     await async_remove_frontend_script_resource(hass)
 

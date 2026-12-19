@@ -5,6 +5,7 @@ description: Learn about UIX Extra settings available in the integration to cont
 
 UI eXtension provides for additional settings to control the integration or Home Assistant Frontend.
 
+- [UIX Tools](./uix-tools.md)
 - [UIX actions](./uix-actions.md)
 - [Custom sidebar panels](custom-sidebar-panels.md)
 - [Frontend states throttling (removed)](./frontend-states-throttling.md)
