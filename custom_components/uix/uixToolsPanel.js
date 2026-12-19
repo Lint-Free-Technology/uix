@@ -246,8 +246,13 @@ ${" ".repeat(e.indent*t)}`}function la(e,t,i,s,r,n){return{node:t,parent:i,level
     `}_formatAttributeValue(t){return Array.isArray(t)&&t.some(i=>i instanceof Object)||!Array.isArray(t)&&t instanceof Object?`
 ${ya(t)}`:Array.isArray(t)?t.join(", "):t}_attributeString(t){return t&&t.attributes?Object.keys(t.attributes).map(i=>`${i}: ${this._formatAttributeValue(t.attributes[i])}
 `):""}_entityMoreInfo(t){t.preventDefault();const i=t.currentTarget.entity;Ht(this,"hass-more-info",{entityId:i.entity_id})}_entitySelected(t){t.preventDefault();const i=t.currentTarget.entity;Ht(this,"states-tool-entity-selected",{entity:i})}static get styles(){return[Pe,_t`
-        :host([virtualize]) {
+        :host {
           display: block;
+          max-width: 100%;
+          overflow-x: auto;
+        }
+
+        :host([virtualize]) {
           height: 100%;
           overflow: auto;
         }

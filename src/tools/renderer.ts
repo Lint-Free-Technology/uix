@@ -288,8 +288,13 @@ class HaPanelDevStateRenderer extends LitElement {
     return [
       haStyle,
       css`
-        :host([virtualize]) {
+        :host {
           display: block;
+          max-width: 100%;
+          overflow-x: auto;
+        }
+
+        :host([virtualize]) {
           height: 100%;
           overflow: auto;
         }
