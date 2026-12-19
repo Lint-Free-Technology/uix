@@ -10,6 +10,9 @@ interface CachedTemplate {
   callbacks: Set<(string) => void>;
   unsubscribe: Promise<() => Promise<void>>;
   cooldownTimeoutID?: number;
+  retryTimeoutID?: number;
+  retryDelay?: number;
+  subscriptionFailed?: boolean;
   error?: RenderTemplateError;
   includesIconVars: boolean;
   includesImageVars?: boolean;
@@ -30,6 +33,42 @@ interface RenderTemplateError {
 
 const cachedTemplates: Record<string | symbol, CachedTemplate> = (window as any)
   .uix_template_cache;
+const SUBSCRIPTION_RETRY_INITIAL = 5000;
+const SUBSCRIPTION_RETRY_MAX = 60000;
+
+function retrySharedSubscription(key: string | symbol, cache: CachedTemplate, connection: any): void {
+  if (cachedTemplates[key] !== cache || !cache.subscriptionFailed || !cache.callbacks.size || cache.retryTimeoutID !== undefined) return;
+  const delay = cache.retryDelay ?? SUBSCRIPTION_RETRY_INITIAL;
+  cache.retryTimeoutID = window.setTimeout(() => {
+    cache.retryTimeoutID = undefined;
+    if (cachedTemplates[key] !== cache || !cache.callbacks.size) return;
+    cache.retryDelay = Math.min(delay * 2, SUBSCRIPTION_RETRY_MAX);
+    let subscription: Promise<() => Promise<void>>;
+    subscription = Promise.resolve().then(() => connection.subscribeMessage(
+      (result: RenderTemplateResult) => {
+        if (cachedTemplates[key] === cache && cache.unsubscribe === subscription) template_updated(key, result);
+      },
+      { type: "render_template", template: cache.template, variables: cache.variables, report_errors: cache.debug }
+    ));
+    cache.subscriptionFailed = false;
+    cache.unsubscribe = subscription;
+    watchSharedSubscription(key, cache, connection);
+  }, delay);
+}
+
+function watchSharedSubscription(key: string | symbol, cache: CachedTemplate, connection: any): void {
+  const subscription = cache.unsubscribe;
+  void subscription.then(
+    () => {
+      if (cachedTemplates[key] === cache && cache.unsubscribe === subscription) cache.retryDelay = undefined;
+    },
+    () => {
+      if (cachedTemplates[key] !== cache || cache.unsubscribe !== subscription) return;
+      cache.subscriptionFailed = true;
+      retrySharedSubscription(key, cache, connection);
+    }
+  );
+}
 
 function template_updated(
   key: string | symbol,
@@ -145,15 +184,16 @@ export async function bind_template(
       console.groupEnd();
     }
 
+    let subscription: Promise<() => Promise<void>>;
     cachedTemplates[cacheKey] = cache = {
       template,
       variables,
       value: "",
       callbacks: new Set([callback]),
       debug,
-      unsubscribe: connection.subscribeMessage(
+      unsubscribe: subscription = connection.subscribeMessage(
         (result: RenderTemplateResult) => {
-          if (cachedTemplates[cacheKey] === cache) template_updated(cacheKey, result);
+          if (cachedTemplates[cacheKey] === cache && cache.unsubscribe === subscription) template_updated(cacheKey, result);
         },
         {
           type: "render_template",
@@ -165,6 +205,7 @@ export async function bind_template(
       includesIconVars,
       includesImageVars,
     };
+    if (!nonShared) watchSharedSubscription(cacheKey, cache, connection);
   } else {
     if (cache.debug) {
       console.groupCollapsed("UIX: Reusing template");
@@ -183,6 +224,7 @@ export async function bind_template(
     cache.callbacks.add(callback);
     cache.cooldownTimeoutID && clearTimeout(cache.cooldownTimeoutID);
     cache.cooldownTimeoutID = undefined;
+    if (!nonShared) retrySharedSubscription(cacheKey, cache, connection);
   }
   if (awaitSubscription) {
     try {
@@ -203,6 +245,10 @@ export function unbind_template(
     if (cache.callbacks.has(callback)) {
       cache.callbacks.delete(callback);
       if (cache.callbacks.size == 0) {
+        if (cache.retryTimeoutID !== undefined) {
+          window.clearTimeout(cache.retryTimeoutID);
+          cache.retryTimeoutID = undefined;
+        }
         if (cache.debug && !immediate && !document.hidden) {
           console.groupCollapsed(
             "UIX: Template unbound and will be unsubscribed after cooldown"

@@ -33,6 +33,8 @@ UI eXtension also makes the following variables available for templates:
 
 Theme media-source templates also support theme macros and the `{# uix.debug #}` comment. See [Media sources](themes.md#media-sources).
 
+If a shared template subscription fails, UIX retries it while it has active consumers. The first retry is after five seconds; repeated failures increase the delay up to one minute. Existing consumers receive updates after the subscription is restored.
+
 In UIX Forge, element templates and wrapper styling can also use the results of an Entities Spark, for example to show the number of entities with a label. See [Use a query result in templates](../forge/sparks/entities.md#use-a-query-result-in-templates).
 
 ## Macros
