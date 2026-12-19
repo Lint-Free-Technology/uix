@@ -1,0 +1,43 @@
+import { LitElement, css, html } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import "./state";
+
+@customElement("uix-tools-panel")
+class UixToolsPanel extends LitElement {
+  @property({ attribute: false }) hass: any;
+  @property({ type: Boolean }) narrow = false;
+  @state() private ready = false;
+  @state() private loadError = false;
+
+  async connectedCallback() {
+    super.connectedCallback();
+    try {
+      await customElements.whenDefined("partial-panel-resolver");
+      const resolver: any = document.createElement("partial-panel-resolver");
+      await resolver._getRoutes([{ component_name: "config", url_path: "uix-config" }]).routes["uix-config"].load();
+      const config: any = document.createElement("ha-panel-config");
+      await config.routerOptions.routes.tools.load();
+      const router: any = document.createElement("tools-router");
+      // The action and template tools load the shared HA controls without
+      // depending on Home Assistant retaining its old States tool.
+      await Promise.all([router.routerOptions.routes.action.load(), router.routerOptions.routes.template.load(), config.routerOptions.routes.entities.load()]);
+      const required = ["ha-top-app-bar-fixed", "ha-menu-button", "ha-tab-group", "ha-tab-group-tab", "ha-entity-picker", "ha-expansion-panel", "ha-input", "ha-input-search", "ha-checkbox", "ha-yaml-editor", "ha-button", "ha-icon-button", "ha-svg-icon", "ha-alert"];
+      const missing = required.filter((tag) => !customElements.get(tag));
+      if (missing.length) throw new Error(`Missing Home Assistant components: ${missing.join(", ")}`);
+      this.ready = true;
+    } catch (error) {
+      console.error("UIX Tools could not load Home Assistant components", error);
+      this.loadError = true;
+    }
+  }
+
+  render() {
+    return html`<ha-top-app-bar-fixed .narrow=${this.narrow}>
+      <ha-menu-button slot="navigationIcon" .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
+      <div slot="title">UIX Tools</div>
+      <ha-tab-group slot="subRow"><ha-tab-group-tab slot="nav" panel="states" active>States</ha-tab-group-tab></ha-tab-group>
+      ${this.loadError ? html`<p>Unable to load Home Assistant components.</p>` : this.ready ? html`<uix-tools-state .hass=${this.hass} .narrow=${this.narrow}></uix-tools-state>` : html`<p>Loading…</p>`}
+    </ha-top-app-bar-fixed>`;
+  }
+  static styles = css`:host { display: block; height: 100%; }`;
+}

@@ -7,6 +7,7 @@ LEGACY_BROKER_LOCK = "__uix_broker_migration__"
 CARD_MOD_FRONTEND_SCRIPT_URL = "card-mod.js"
 FRONTEND_SCRIPT_URL = "uix.js"
 FRONTEND_SCRIPT_FRAME = "uixFrame.js"
+FRONTEND_SCRIPT_TOOLS_PANEL = "uixToolsPanel.js"
 FRONTEND_SCRIPT_CUSTOM_SIDEBAR_PANEL = "uixCustomSidebarPanel.js"
 
 DATA_EXTRA_MODULE_URL = "frontend_extra_module_url"
