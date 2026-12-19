@@ -1,4 +1,4 @@
-from homeassistant.components import frontend
+from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
@@ -39,7 +39,7 @@ async def _async_initialize_integration(
     await async_register_frontend_script_resource(hass, FRONTEND_SCRIPT_URL)
     await async_sync_custom_sidebar_panels(hass, config_entry.options)
     snapshot = await async_get_frontend_asset_snapshot(hass)
-    frontend.async_register_built_in_panel(
+    ha_frontend.async_register_built_in_panel(
         hass,
         "custom",
         frontend_url_path="uix-tools",
@@ -60,7 +60,7 @@ async def _async_cleanup_integration(
     hass: HomeAssistant,
 ) -> bool:
     """Cleanup the integration."""
-    frontend.async_remove_panel(hass, "uix-tools", warn_if_unknown=False)
+    ha_frontend.async_remove_panel(hass, "uix-tools", warn_if_unknown=False)
     async_remove_custom_sidebar_panels(hass)
     await async_remove_frontend_script_resource(hass)
 
