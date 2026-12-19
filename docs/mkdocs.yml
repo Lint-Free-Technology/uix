@@ -76,7 +76,6 @@ nav:
           - using/section-backgrounds.md
           - using/view-backgrounds.md
           - using/custom-panels.md
-          - tools/index.md
           - using/apps.md
           - using/templates.md
           - using/themes.md
@@ -130,6 +129,7 @@ nav:
       - broker/examples.md
   - UIX Extras:
       - extras/index.md
+      - extras/uix-tools.md
       - extras/uix-actions.md
       - extras/custom-sidebar-panels.md
       - extras/frontend-states-throttling.md
