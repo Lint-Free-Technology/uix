@@ -151,7 +151,9 @@ export async function bind_template(
       callbacks: new Set([callback]),
       debug,
       unsubscribe: connection.subscribeMessage(
-        (result: RenderTemplateResult) => template_updated(cacheKey, result),
+        (result: RenderTemplateResult) => {
+          if (cachedTemplates[cacheKey] === cache) template_updated(cacheKey, result);
+        },
         {
           type: "render_template",
           template,
@@ -192,13 +194,14 @@ export async function bind_template(
 }
 
 export function unbind_template(
-  callback: (string) => void
+  callback: (string) => void,
+  immediate = false
 ): void {
   for (const [key, cache] of Object.entries(cachedTemplates)) {
     if (cache.callbacks.has(callback)) {
       cache.callbacks.delete(callback);
       if (cache.callbacks.size == 0) {
-        if (cache.debug) {
+        if (cache.debug && !immediate && !document.hidden) {
           console.groupCollapsed(
             "UIX: Template unbound and will be unsubscribed after cooldown"
           );
@@ -215,16 +218,18 @@ export function unbind_template(
         // after hass.connection is suspended causing the unsubscribe to never happen and lead to duplicate subscriptions 
         // which will match the same template and variables and cause multiple callbacks to be called for the same template update.
         // So when document is hidden we unsubscribe immediately instead of waiting for the cooldown.
-        if (document.hidden) {
+        if (immediate || document.hidden) {
           delete cachedTemplates[key];
-          console.groupCollapsed("UIX: Unsubscribing template immediately due to document hidden");
-          console.log( { 
-            template: cache.template, 
-            variables: cache.variables,
-            includesIconVars: cache.includesIconVars,
-            includesImageVars: cache.includesImageVars,
-          });
-          console.groupEnd();
+          if (cache.debug) {
+            console.groupCollapsed("UIX: Unsubscribing template immediately");
+            console.log( {
+              template: cache.template,
+              variables: cache.variables,
+              includesIconVars: cache.includesIconVars,
+              includesImageVars: cache.includesImageVars,
+            });
+            console.groupEnd();
+          }
           cache.unsubscribe.then((unsubscribe) => unsubscribe(), () => {});
           return;
         }

@@ -126,9 +126,7 @@ window.addEventListener('uix-media-source-update', () => changes++);
   requests[3].resolve({ url: '/media/local/c.jpg?authSig=retry' });
   await flush();
   assert.equal(properties.get(image), 'url("/media/local/c.jpg?authSig=retry")');
-  document.hidden = true;
   update('{}');
-  document.hidden = false;
   await flush();
   assert.equal(properties.size, 0);
   assert.equal(timers.size, 0);
@@ -149,9 +147,7 @@ window.addEventListener('uix-media-source-update', () => changes++);
   callbacks[1]({ result: 'media-source://media_source/local/reconnected.jpg' });
   await flush();
   assert.equal(requests.length, 5);
-  document.hidden = true;
   update('{}');
-  document.hidden = false;
   requests[4].resolve({ url: '/media/local/reconnected.jpg' });
   await flush();
   assert.equal(properties.size, 0);
@@ -166,16 +162,59 @@ window.addEventListener('uix-media-source-update', () => changes++);
   callbacks[2]({ result: 'media-source://media_source/local/first.jpg' });
   await flush();
   assert.ok(debugLogs.includes('UIX: Template updated'));
-  document.hidden = true;
   update(config, false, `picture:\n  template: media-source://media_source/local/second.jpg`);
-  document.hidden = false;
   await flush();
   assert.match(messages[3].template, /second.jpg/);
   callbacks[2]({ result: 'media-source://media_source/local/stale.jpg' });
   await flush();
   assert.equal(requests.length, 6);
-  document.hidden = true;
   update('{}');
+  await flush();
+  assert.equal(unsubscribed, 4);
+  assert.equal(timers.size, 0);
+
+  // A media entry can share a subscription. Removing it must not disconnect
+  // another consumer, but removing the last consumer can unsubscribe now.
+  const shared = `{{ states('sensor.shared') }}`;
+  const consumerValues = [];
+  const consumer = value => consumerValues.push(value);
+  await templateModule.exports.bind_template(consumer, shared, {});
+  const sharedIndex = callbacks.length - 1;
+  update(`person: "${shared}"`);
+  await flush();
+  assert.equal(callbacks.length, sharedIndex + 1);
+  update('{}');
+  await flush();
+  assert.equal(unsubscribed, 4);
+  callbacks[sharedIndex]({ result: 'shared value' });
+  assert.equal(consumerValues[consumerValues.length - 1], 'shared value');
+  templateModule.exports.unbind_template(consumer, true);
+  await flush();
+  assert.equal(unsubscribed, 5);
+
+  // An old subscription event must not reach a new cache entry with the same key.
+  update(`person: "${shared}"`);
+  await flush();
+  const replacementIndex = callbacks.length - 1;
+  callbacks[sharedIndex]({ result: 'media-source://media_source/local/stale-shared.jpg' });
+  await flush();
+  assert.equal(requests.length, 6);
+  callbacks[replacementIndex]({ result: 'media-source://media_source/local/current.jpg' });
+  await flush();
+  assert.equal(requests.length, 7);
+  for (const listener of listeners['document:uix-update']) {
+    listener(new CustomEvent('uix-update', { detail: { variablesChanged: true } }));
+  }
+  await flush();
+  assert.equal(unsubscribed, 6);
+  assert.equal(callbacks.length, replacementIndex + 2);
+  callbacks[replacementIndex]({ result: 'media-source://media_source/local/stale-rebind.jpg' });
+  await flush();
+  assert.equal(requests.length, 7);
+  update('{}');
+  await flush();
+  assert.equal(unsubscribed, 7);
+  assert.equal(timers.size, 0);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """,
         ],

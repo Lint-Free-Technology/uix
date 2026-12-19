@@ -137,7 +137,7 @@ export class ThemeMediaSource {
     for (const entry of this.entries.values()) {
       if (!isMediaTemplate(entry.template)) continue;
       entry.generation++;
-      if (entry.callback) unbind_template(entry.callback);
+      if (entry.callback) unbind_template(entry.callback, true);
       entry.callback = undefined;
       entry.binding = undefined;
       window.clearTimeout(entry.subscriptionRetry);
@@ -162,7 +162,7 @@ export class ThemeMediaSource {
       };
       entry.callback = callback;
       await bind_template(callback, entry.template, {}, "", isFramePanel(), true);
-      if (!this.current(entry, generation)) { unbind_template(callback); return; }
+      if (!this.current(entry, generation)) { unbind_template(callback, true); return; }
     } catch (error) {
       if (this.current(entry, generation)) {
         entry.callback = undefined;
@@ -231,7 +231,7 @@ export class ThemeMediaSource {
     entry.source = "";
     window.clearTimeout(entry.timer);
     window.clearTimeout(entry.subscriptionRetry);
-    if (entry.callback) unbind_template(entry.callback);
+    if (entry.callback) unbind_template(entry.callback, true);
     this.publish(entry, "");
   }
 }
