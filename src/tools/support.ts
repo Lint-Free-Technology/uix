@@ -59,15 +59,9 @@ const LEGACY_LABELS: Record<string, string> = {
   more_info: "More information", alert_entity_field: "Entity is a mandatory field",
   last_updated: "Last updated", last_changed: "Last changed", copy_id: "Copy ID to clipboard",
 };
-const COMMON_LABELS: Record<string, string> = {
-  "ui.panel.config.entities.picker.headers.device": "Device",
-  "ui.panel.config.entities.picker.headers.area": "Area",
-  "ui.panel.config.generic.headers.area": "Area",
-};
-
 export const localize = (i18n: any, key: string): string => {
   const value = i18n.localize(key);
   if (value && value !== key) return value;
   const prefix = "ui.panel.config.tools.tabs.states.";
-  return (key.startsWith(prefix) && LEGACY_LABELS[key.slice(prefix.length)]) || COMMON_LABELS[key] || key;
+  return key.startsWith(prefix) ? LEGACY_LABELS[key.slice(prefix.length)] || key : key;
 };
