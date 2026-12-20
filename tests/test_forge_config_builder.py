@@ -2005,3 +2005,9 @@ def test_invalidated_template_bindings_are_unbound() -> None:
         "createdRows": 0,
         "forgedElement": False,
     }
+
+
+def test_tooltip_popup_styles_cover_old_and_new_web_awesome_part_names() -> None:
+    source = (REPO_ROOT / "src" / "helpers" / "dom" / "ha-tooltip.ts").read_text()
+    # Web Awesome 3.15 renamed base__popup to tooltip__popup; older Home Assistant still exposes base__popup.
+    assert "wa-tooltip::part(tooltip__popup),\n  wa-tooltip::part(base__popup) {" in source
