@@ -46,6 +46,7 @@ export const UIX_TOOLTIP_CSS = `
     --wa-tooltip-border-style: var(--uix-tooltip-border-style);
     --max-width: var(--uix-tooltip-max-width, 30ch);
   }
+  wa-tooltip::part(tooltip__popup),
   wa-tooltip::part(base__popup) {
     --show-duration: var(--uix-tooltip-show-duration, 100ms);
     --hide-duration: var(--uix-tooltip-hide-duration, 100ms);
