@@ -306,7 +306,7 @@ def test_strategy_templates_wait_for_foundries_and_preserve_layered_structure() 
                 "const strategy = compile(process.argv[3], (name) => {"
                 " if (name === '../helpers/apply_uix') return { buildMacros: () => '', buildBillets: () => '' };"
                 " if (name === '../helpers/dom/ensure-element') return { ensureBuiltinDashboardStrategy: async () => ({}), ensureBuiltinSectionStrategy: async () => ({}) };"
-                " if (name === '../helpers/templates') return { hasTemplate: (value) => typeof value === 'string' && (value.includes('{{') || value.includes('{%')), render_template: async (template, context) => template.includes('uixForge.entities') ? context.uixForge.entities.selected.join(',') : '[{\\\"type\\\":\\\"tile\\\",\\\"entity\\\":\\\"light.kitchen\\\"}]' };"
+                " if (name === '../helpers/templates') return { hasTemplate: (value) => typeof value === 'string' && (value.includes('{{') || value.includes('{%')), templateResultAsText: value => String(value), render_template: async (template, context) => template.includes('uixForge.entities') ? context.uixForge.entities.selected.join(',') : '[{\\\"type\\\":\\\"tile\\\",\\\"entity\\\":\\\"light.kitchen\\\"}]' };"
                 " if (name === './config-transform') return config;"
                 " if (name === './entities-transform') return entities;"
                 " if (name === './entity-selection-registries') return { entitySelectionHass: (hass) => hass, selectionRegistryKinds: () => [], loadSelectionRegistries: async () => {}, selectionRegistries: () => ({}), watchSelectionRegistries: () => () => {} };"
@@ -350,7 +350,7 @@ def test_static_strategy_does_not_regenerate_for_unrelated_hass_snapshots() -> N
                 "const customRequire = (name) => {"
                 " if (name === '../helpers/apply_uix') return { buildMacros: () => '', buildBillets: () => '' };"
                 " if (name === '../helpers/dom/ensure-element') return { ensureBuiltinDashboardStrategy: async () => ({}), ensureBuiltinSectionStrategy: async () => ({}) };"
-                " if (name === '../helpers/templates') return { hasTemplate: () => false, render_template: async () => '' };"
+                " if (name === '../helpers/templates') return { hasTemplate: () => false, templateResultAsText: value => String(value), render_template: async () => '' };"
                 " if (name === './config-transform') return { cloneConfig: (value) => value, setConfigValue: (target, key, value) => { target[key] = value; }, applyConfigSparks: (value) => value };"
                 " if (name === './entities-transform') return { applyEntitiesSparks: (value) => value, entitiesSparkSets: () => ({}), entitiesSparkSignature: () => '', hasEntitiesSparks: () => false };"
                 " if (name === './entity-selection-registries') return { entitySelectionHass: (hass) => hass, selectionRegistryKinds: () => [], loadSelectionRegistries: async () => {}, selectionRegistries: () => ({}), watchSelectionRegistries: () => () => {} };"
@@ -384,7 +384,7 @@ def test_delegated_strategy_without_hook_uses_home_assistant_registry_dependenci
                 "const customRequire = (name) => {"
                 " if (name === '../helpers/apply_uix') return { buildMacros: () => '', buildBillets: () => '' };"
                 " if (name === '../helpers/dom/ensure-element') return { ensureBuiltinDashboardStrategy: async () => HomeStrategy, ensureBuiltinSectionStrategy: async () => ({}) };"
-                " if (name === '../helpers/templates') return { hasTemplate: () => false, render_template: async () => '' };"
+                " if (name === '../helpers/templates') return { hasTemplate: () => false, templateResultAsText: value => String(value), render_template: async () => '' };"
                 " if (name === './config-transform') return { cloneConfig: (value) => value, setConfigValue: (target, key, value) => { target[key] = value; }, applyConfigSparks: (value) => value };"
                 " if (name === './entities-transform') return { applyEntitiesSparks: (value) => value, entitiesSparkSets: () => ({}), entitiesSparkSignature: () => '', hasEntitiesSparks: () => false, queryOnlyEntitiesSparkSets: () => ({}) };"
                 " if (name === './entity-selection-registries') return { entitySelectionHass: (hass) => hass, selectionRegistryKinds: () => [], loadSelectionRegistries: async () => {}, selectionRegistries: () => ({}), watchSelectionRegistries: () => () => {} };"
@@ -422,7 +422,7 @@ def test_builtin_strategy_loaders_use_native_inert_paths() -> None:
                 "const strategy = compile(process.argv[2], (name) => {"
                 " if (name === '../helpers/apply_uix') return { buildMacros: () => '', buildBillets: () => '' };"
                 " if (name === '../helpers/dom/ensure-element') return loaders;"
-                " if (name === '../helpers/templates') return { hasTemplate: () => false, render_template: async () => '' };"
+                " if (name === '../helpers/templates') return { hasTemplate: () => false, templateResultAsText: value => String(value), render_template: async () => '' };"
                 " if (name === './config-transform') return { cloneConfig: (value) => JSON.parse(JSON.stringify(value)), applyConfigSparks: (value) => value };"
                 " if (name === './entities-transform') return { applyEntitiesSparks: (value) => value, entitiesSparkSignature: () => '', hasEntitiesSparks: () => false };"
                 " if (name === './entity-selection-registries') return { entitySelectionHass: (hass) => hass, selectionRegistryKinds: () => [], loadSelectionRegistries: async () => {}, selectionRegistries: () => ({}), watchSelectionRegistries: () => () => {} };"
@@ -1957,3 +1957,9 @@ def test_invalidated_template_bindings_are_unbound() -> None:
         "createdRows": 0,
         "forgedElement": False,
     }
+
+
+def test_tooltip_popup_styles_cover_old_and_new_web_awesome_part_names() -> None:
+    source = (REPO_ROOT / "src" / "helpers" / "dom" / "ha-tooltip.ts").read_text()
+    # Web Awesome 3.15 renamed base__popup to tooltip__popup; older Home Assistant still exposes base__popup.
+    assert "wa-tooltip::part(tooltip__popup),\n  wa-tooltip::part(base__popup) {" in source

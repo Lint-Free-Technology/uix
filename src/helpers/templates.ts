@@ -137,12 +137,45 @@ export function standardTemplateVariables(hs: any, variables: Record<string, any
   };
 }
 
-/** Render a template once without creating a websocket subscription. */
-export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
+/** Render a template once using the authenticated user's template subscription. */
+export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false,
+  options: { nativeResult?: boolean; strict?: boolean } = {}): Promise<any> {
   const hs = await hass();
-  const result = await hs.callApi("POST", "template", { template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables });
-  if (typeof result !== "string") throw new Error("Home Assistant returned a non-string template result");
-  return result;
+  let subscription: Promise<() => Promise<void>>;
+  let timeout: ReturnType<typeof setTimeout>;
+  const result = new Promise<any>((resolve, reject) => {
+    timeout = setTimeout(() => reject(new Error("Timed out waiting for Home Assistant to render the template")), 15000);
+    subscription = Promise.resolve().then(() => hs.connection.subscribeMessage(
+      (event: RenderTemplateResult | RenderTemplateError) => {
+        if ("error" in event) {
+          if (event.level === "WARNING") console.warn("UIX: Template warning:", event.error);
+          else reject(new Error(event.error));
+        } else if (options.nativeResult && event.result !== undefined) {
+          resolve(event.result);
+        } else if (event.result === null || event.result === undefined || typeof event.result === "object") {
+          reject(new Error("Home Assistant returned a non-text template result"));
+        } else {
+          resolve(String(event.result));
+        }
+      },
+      { type: "render_template", template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables, strict: options.strict !== false, report_errors: true }
+    ));
+    subscription.catch(reject);
+  });
+  try {
+    return await result;
+  } finally {
+    clearTimeout(timeout!);
+    void subscription!.then((unsubscribe) => unsubscribe()).catch(() => {});
+  }
+}
+
+/** Convert a native Home Assistant template result for string-only consumers. */
+export function templateResultAsText(result: any): string {
+  if (result === null) return "None";
+  if (typeof result === "boolean") return result ? "True" : "False";
+  if (typeof result === "object") return JSON.stringify(result);
+  return String(result);
 }
 
 export async function bind_template(
