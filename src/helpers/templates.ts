@@ -137,10 +137,10 @@ export function standardTemplateVariables(hs: any, variables: Record<string, any
   };
 }
 
-/** Render a template once without creating a websocket subscription. */
-export async function render_template_rest(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
+/** Render a template once, retaining Home Assistant's unparsed text output. */
+export async function render_template_text(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
   const hs = await hass();
-  const result = await hs.callApi("POST", "template", { template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables });
+  const result = await hs.callWS({ type: "uix/render_template", template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables });
   if (typeof result !== "string") throw new Error("Home Assistant returned a non-string template result");
   return result;
 }

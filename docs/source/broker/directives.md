@@ -628,7 +628,7 @@ Use JavaScript only from trusted UIX configurations.
 
 ## Template
 
-`template` renders a Home Assistant Jinja2 template once through the template API; it does not create a template subscription. Its string result is stored under `id` for the remaining directives in that interaction.
+`template` renders a Home Assistant Jinja2 template once through an authenticated WebSocket request; it does not create a template subscription. Its string result is stored under `id` for the remaining directives in that interaction. It works for non-admin users as well as administrators.
 
 Every uncached render is a round trip to the Home Assistant server. Avoid using it on interactions that can run frequently. Set `cache` to a positive number of milliseconds when a slightly stale value is acceptable:
 
