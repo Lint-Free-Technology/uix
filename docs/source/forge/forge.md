@@ -1001,7 +1001,7 @@ Strategies are YAML-only and support the usual Foundries, `element_base`, macros
 
 A strategy produces configuration without creating a Forge element on the page. Save display and styling options such as `hidden`, `grid_options`, `show_error`, `delayed_hass`, and `forge.uix` for an element Forge. To add a Spark to a generated card, [wrap the card](sparks/config.md#wrap-generated-cards) with a Configuration Spark.
 
-Strategy templates receive UIX's user, browser, and hash context, plus the last known panel context. The panel context can be empty during the first generation.
+Strategy templates receive UIX's user, browser, and hash context, plus the last known panel context. The panel context can be empty during the first generation. Home Assistant's template renderer can normalize numeric-looking output, for example changing `1.00` to `1`; add a text prefix when the exact formatting is needed.
 
 !!! info "When a strategy updates"
     Forge regenerates when the base strategy's Home Assistant update rules call for it or an Entities Spark result changes. Strategy templates are evaluated when this happens. A template such as `{{ now() }}` waits for the next generation.
