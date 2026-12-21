@@ -628,7 +628,7 @@ Use JavaScript only from trusted UIX configurations.
 
 ## Template
 
-`template` renders a Home Assistant Jinja2 template once through an authenticated WebSocket subscription, which UIX closes after the first result. Its string result is stored under `id` for the remaining directives in that interaction. It works for non-admin users as well as administrators. Home Assistant may interpret a result as a number, boolean, or structured value before UIX converts it back to text; for example, `1.00` becomes `1`. Prefix the value with text if its exact numeric formatting matters.
+`template` renders a Home Assistant Jinja2 template once through an authenticated WebSocket subscription, which UIX closes after the first result. Its string result is stored under `id` for the remaining directives in that interaction. Home Assistant may interpret a result as a number, boolean, or structured value before UIX converts it back to text; for example, `1.00` becomes `1`. Prefix the value with text if its exact numeric formatting matters.
 
 Every uncached render is a round trip to the Home Assistant server. Avoid using it on interactions that can run frequently. Set `cache` to a positive number of milliseconds when a slightly stale value is acceptable:
 
