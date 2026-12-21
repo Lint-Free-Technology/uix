@@ -1,11 +1,13 @@
 import { hass, isFramePanel, provideHass } from "./helpers/hass";
 import { Unpromise } from "@watchable/unpromise";
 import { ThemeFonts } from "./helpers/theme-fonts";
+import { ThemeMediaSource } from "./helpers/theme-media-source";
 
 const themeFonts = new ThemeFonts();
+const themeMediaSource = new ThemeMediaSource();
 
 function refresh_theme() {
-  void hass().then((hs) => themeFonts.update(hs?.themes, true));
+  void hass().then((hs) => { themeFonts.update(hs?.themes, true); themeMediaSource.update(hs?.themes); });
   document.dispatchEvent(
     new CustomEvent("uix-update", { detail: { reason: "theme" } })
   );
@@ -22,14 +24,19 @@ const watchThemes = () => {
       await new Promise((resolve) => window.setTimeout(resolve, 500));
     }
     themeFonts.update(hs.themes);
+    themeMediaSource.update(hs.themes);
     // Also follow automatic light/dark changes and backend-selected themes,
     // which do not necessarily emit the frontend settheme event.
     let previousThemes = hs.themes;
+    let previousConnected = hs.connected;
     void provideHass({
       set hass(value) {
+        if (value?.connected && !previousConnected) themeMediaSource.refresh();
+        previousConnected = value?.connected;
         if (value?.themes === previousThemes) return;
         previousThemes = value?.themes;
         themeFonts.update(previousThemes);
+        themeMediaSource.update(previousThemes);
       },
     });
     hs.connection.subscribeEvents(() => {

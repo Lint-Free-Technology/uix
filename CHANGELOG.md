@@ -1,3 +1,36 @@
+## [10.1.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.3...v10.1.0-beta.4) (2026-12-21)
+
+
+### 🐞 Bug Fixes
+
+* Broker and Forge strategy templates for non-admin users ([#828](https://github.com/Lint-Free-Technology/uix/issues/828)) ([08e58fe](https://github.com/Lint-Free-Technology/uix/commit/08e58fe390fb851317b70a90a9324ddc77571ceb))
+
+## [10.1.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.2...v10.1.0-beta.3) (2026-12-21)
+
+
+### 🐞 Bug Fixes
+
+* **tooltip:** support Web Awesome tooltip__popup part ([#810](https://github.com/Lint-Free-Technology/uix/issues/810)) ([#819](https://github.com/Lint-Free-Technology/uix/issues/819)) ([944ba07](https://github.com/Lint-Free-Technology/uix/commit/944ba071d38972bda35591aa2345aa54b929c7d9))
+* lock confirmation templates for non-admin users silently fails ([#827](https://github.com/Lint-Free-Technology/uix/issues/827)) ([923e897](https://github.com/Lint-Free-Technology/uix/commit/923e897cad242be9d1500e4e6c157d3315e82c12)), closes [#826](https://github.com/Lint-Free-Technology/uix/issues/826)
+
+## [10.1.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.1...v10.1.0-beta.2) (2026-12-19)
+
+
+### ⭐ New Features
+
+* Allow theme macros and uix.debug in media-source templates ([#815](https://github.com/Lint-Free-Technology/uix/issues/815)) ([9153bd7](https://github.com/Lint-Free-Technology/uix/commit/9153bd7a38e1b7b4004512a49448f18210ad25ee))
+
+### 🐞 Bug Fixes
+
+* Retry shared template subscriptions on failure ([#816](https://github.com/Lint-Free-Technology/uix/issues/816)) ([dcf90fc](https://github.com/Lint-Free-Technology/uix/commit/dcf90fc342632ac19f14e44d6acc6f8450f13af4))
+
+## [10.1.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.0...v10.1.0-beta.1) (2026-12-17)
+
+
+### ⭐ New Features
+
+* Theme based media-source resolution and signing providing a usable CSS var for resolved media-source. Templates supported. Lifecycle updates pushed to UIX view background and image for entities allowing media-source CSS vars to be used in those UIX styling options. ([#804](https://github.com/Lint-Free-Technology/uix/issues/804)) ([92154b2](https://github.com/Lint-Free-Technology/uix/commit/92154b20c3d3f448de9e26deff404698f1fcb5ee))
+
 ## [10.1.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0-beta.0) (2026-12-15)
 
 

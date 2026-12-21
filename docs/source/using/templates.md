@@ -29,7 +29,13 @@ UI eXtension also makes the following variables available for templates:
 !!! info "Panel theme variables"
     `panel.theme` is set when the dashboard view has a theme set directly, otherwise is `None`. `panel.globalTheme` is the global Home Assistant theme currently applied. UIX refreshes the panel context when the global theme or panel title localization changes. The effective UIX theme is not part of the `panel` dictionary.
 
-  You can debug UIX Jinja2 templates by placing the comment `{# uix.debug #}` anywhere in your template. You will see debug messages on template binding, value updated, reuse, unbinding and final unsubscribing. Any template is kept subscribed in cache for a 20s cooldown period to assist with template application, which can bring a slight speed improvement when switching back and forth to views, or using the same template on cards on different views.
+  You can debug UIX Jinja2 templates by placing the comment `{# uix.debug #}` anywhere in your template. You will see debug messages on template binding, value updated, reuse, unbinding and final unsubscribing. Templates are normally kept subscribed in cache for a 20s cooldown period to assist with template application, which can bring a slight speed improvement when switching back and forth to views, or using the same template on cards on different views. Media-source templates unsubscribe immediately when their last consumer is removed.
+
+Theme media-source templates also support theme macros and the `{# uix.debug #}` comment. See [Media sources](themes.md#media-sources).
+
+If a shared template subscription fails, UIX retries it while it has active consumers. The first retry is after five seconds; repeated failures increase the delay up to one minute. Existing consumers receive updates after the subscription is restored.
+
+Broker template directives and Forge strategy templates render once. Home Assistant may convert numeric-looking text to a number before UIX receives it, so output such as `1.00` can become `1`.
 
 In UIX Forge, element templates and wrapper styling can also use the results of an Entities Spark, for example to show the number of entities with a label. See [Use a query result in templates](../forge/sparks/entities.md#use-a-query-result-in-templates).
 

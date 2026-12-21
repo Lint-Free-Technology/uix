@@ -7,6 +7,7 @@ LEGACY_BROKER_LOCK = "__uix_broker_migration__"
 CARD_MOD_FRONTEND_SCRIPT_URL = "card-mod.js"
 FRONTEND_SCRIPT_URL = "uix.js"
 FRONTEND_SCRIPT_FRAME = "uixFrame.js"
+FRONTEND_SCRIPT_TOOLS_PANEL = "uixToolsPanel.js"
 FRONTEND_SCRIPT_CUSTOM_SIDEBAR_PANEL = "uixCustomSidebarPanel.js"
 
 DATA_EXTRA_MODULE_URL = "frontend_extra_module_url"
@@ -28,10 +29,6 @@ CONF_CUSTOM_SIDEBAR_PANEL_OPEN_IN_NEW_TAB = "open_in_new_tab"
 CONF_CUSTOM_SIDEBAR_PANEL_REQUIRE_ADMIN = "require_admin"
 CONF_CUSTOM_SIDEBAR_PANEL_TARGET = "target"
 CONF_CUSTOM_SIDEBAR_PANEL_TITLE = "title"
-
-CONF_HASS_THROTTLE_ENABLE = "hass_throttle_enable"
-CONF_HASS_THROTTLE_MS = "hass_throttle_ms"
-DEFAULT_HASS_THROTTLE_MS = 200
 
 CONF_DIALOG_APPLY_AFTER_SHOW = "dialog_apply_after_show"
 CONF_DISABLE_HASH_TEMPLATE_VARIABLE = "disable_hash_template_variable"

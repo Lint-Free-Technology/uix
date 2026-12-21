@@ -233,6 +233,7 @@ const customRequire = (name) => {
     provideHass: async target => { receiver = target; target.hass = hs; },
   };
   if (name === './helpers/theme-fonts') return { ThemeFonts };
+  if (name === './helpers/theme-media-source') return { ThemeMediaSource: class { update() {} refresh() {} } };
   if (name === '@watchable/unpromise') return { Unpromise: { race: Promise.race.bind(Promise) } };
   throw new Error(`Unexpected import: ${name}`);
 };

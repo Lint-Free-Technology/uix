@@ -56,16 +56,12 @@
                 "title": "效能設定",
                 "description": "設定 UIX 的效能最佳化。",
                 "data": {
-                    "hass_throttle_enable": "節流實體狀態更新",
-                    "hass_throttle_ms": "節流間隔",
                     "dialog_apply_after_show": "對話框完全顯示後才套用 UIX 樣式",
                     "disable_hash_template_variable": "停用 hash 範本變數與更新",
                     "disable_icon_styling": "停用圖示樣式修補",
                     "disable_entity_picture_image_override": "停用實體圖片覆寫"
                 },
                 "data_description": {
-                    "hass_throttle_enable": "啟用後，當實體狀態快速變動時，會降低儀表板根元件重新繪製的頻率。",
-                    "hass_throttle_ms": "實體狀態更新後兩次重新繪製之間的最短間隔時間。僅在啟用節流時適用。",
                     "dialog_apply_after_show": "啟用後，對話框的 UIX 樣式會在開啟動畫結束後才套用，而非立即套用。這可減少效能較差的裝置上的畫面閃爍。",
                     "disable_hash_template_variable": "啟用後，hash（網址中 # 之後的部分）範本變數將無法使用，且 hash 變更不會觸發 UIX 範本重新繫結或 UIX Forge 更新。",
                     "disable_icon_styling": "啟用後，將停用為自訂樣式而對圖示元素（ha-icon、ha-state-icon、ha-svg-icon）進行的修補。這可降低效能較差的裝置上的 CPU 負擔。",

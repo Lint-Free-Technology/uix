@@ -4,7 +4,7 @@ import { BrowserID } from "../helpers/browser_id";
 import { hass, provideHass } from "../helpers/hass";
 import { computeRtl } from "../helpers/rtl";
 import { getPanelState } from "../helpers/panel";
-import { render_template } from "../helpers/templates";
+import { render_template, templateResultAsText } from "../helpers/templates";
 import { matchesHostElementPath, selectTree } from "../helpers/selecttree";
 import { apply_uix, ModdedElement, UixConfig } from "../helpers/apply_uix";
 import { LockOverlayConfig, UixLockOverlay } from "../helpers/dom/lock-overlay";
@@ -1480,7 +1480,7 @@ export class UixBroker {
       throw new Error("template directive cache must be a non-negative number of milliseconds");
     }
     if (!cacheDuration) {
-      context.results[id] = await render_template(template, variables);
+      context.results[id] = templateResultAsText(await render_template(template, variables, false, { nativeResult: true, strict: false }));
       return;
     }
 
@@ -1492,7 +1492,7 @@ export class UixBroker {
       return;
     }
 
-    const request = entry?.request ?? render_template(template, variables);
+    const request = entry?.request ?? render_template(template, variables, false, { nativeResult: true, strict: false }).then(templateResultAsText);
     cache.set(cacheKey, { request });
     try {
       const result = await request;

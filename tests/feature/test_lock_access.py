@@ -64,6 +64,8 @@ let confirmation = { title: '{{ user }}', text: '{{ entity_name(config.element.e
 let dialog;
 let fail = false;
 const calls = [];
+const errors = [];
+console.error = (...args) => errors.push(args);
 const hs = { callWS: async msg => msg.type === 'uix/lock/status'
   ? { state: 'challenge', confirmation } : { allowed: true, confirmation } };
 global.window = { loadCardHelpers: async () => ({
@@ -107,6 +109,8 @@ new Function('require', 'module', 'exports', code)(name => {
   dialog = undefined;
   assert.equal(await mod.exports.requestLockAccess(args), false);
   assert.equal(dialog, undefined);
+  assert.match(errors[0][0], /lock confirmation template/i);
+  assert.match(errors[0][1].message, /template error/);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """, str(LOCK_ACCESS_TS)], cwd=REPO_ROOT, check=True,
     )

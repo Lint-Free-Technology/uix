@@ -1,6 +1,7 @@
 import { patch_element } from "../helpers/patch_function";
 import { nextAnimationFrame } from "../helpers/raf";
 import type { Uix } from "../uix";
+import { readMediaSourceCssValue } from "../helpers/theme-media-source";
 
 type MapOverviewEntity = {
   entity_id: string;
@@ -174,22 +175,32 @@ class HuiMapOverviewPatch extends HTMLElement {
   _uixMapOverviewBoundUix: Set<Uix> | undefined;
   _uixMapOverviewBindRetries: number | undefined;
 
-  connectedCallback(_orig, ...args) {
-    _orig?.(...args);
-    void bindStyleUpdates(this);
-  }
-
-  disconnectedCallback(_orig, ...args) {
-    _orig?.(...args);
-    unbindStyleUpdates(this);
-    unsubscribeImageVars(this);
-  }
-
   render(_orig, ...args) {
+    const el = this as any;
+    const coordinator = (window as any).uixCoordinator;
     if ((window as any).uixCoordinator?.disableEntityPictureImageOverride) {
       unbindStyleUpdates(this);
       unsubscribeImageVars(this);
+      coordinator?._unregisterMediaSourceImageCallback?.(this);
       return _orig?.(...args);
+    }
+    el._uixMediaSourceCallback ??= () => { if (this.isConnected) el.requestUpdate(); };
+    coordinator?._registerMediaSourceImageCallback?.(this, el._uixMediaSourceCallback);
+    if (!el._uixMediaSourceLifecycle && typeof el.addController === "function") {
+      el._uixMediaSourceLifecycle = {
+        hostConnected: () => {
+          if ((window as any).uixCoordinator?.disableEntityPictureImageOverride) return;
+          (window as any).uixCoordinator?._registerMediaSourceImageCallback?.(this, el._uixMediaSourceCallback);
+          el.requestUpdate();
+          void bindStyleUpdates(this);
+        },
+        hostDisconnected: () => {
+          (window as any).uixCoordinator?._unregisterMediaSourceImageCallback?.(this);
+          unbindStyleUpdates(this);
+          unsubscribeImageVars(this);
+        },
+      };
+      el.addController(el._uixMediaSourceLifecycle);
     }
     void bindStyleUpdates(this);
 
@@ -212,9 +223,9 @@ class HuiMapOverviewPatch extends HTMLElement {
     const imageVar = imageVarForEntity(stateObj.entity_id);
     this._uixMapOverviewRenderedImageVars?.add(imageVar);
     subscribeImageVar(this, imageVar);
-    const imagePath = (this._uixMapOverviewImageStyles ?? window.getComputedStyle(this))
+    const imagePath = readMediaSourceCssValue((this._uixMapOverviewImageStyles ?? window.getComputedStyle(this))
       .getPropertyValue(imageVar)
-      .trim();
+      .trim());
     if (!imagePath) return _orig?.(stateObj);
 
     return _orig?.({
