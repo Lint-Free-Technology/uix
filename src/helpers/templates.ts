@@ -138,11 +138,41 @@ export function standardTemplateVariables(hs: any, variables: Record<string, any
 }
 
 /** Render a template once without creating a websocket subscription. */
-export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
+export async function render_template_rest(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
   const hs = await hass();
   const result = await hs.callApi("POST", "template", { template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables });
   if (typeof result !== "string") throw new Error("Home Assistant returned a non-string template result");
   return result;
+}
+
+/** Render a template once using the authenticated user's template subscription. */
+export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
+  const hs = await hass();
+  let subscription: Promise<() => Promise<void>>;
+  let timeout: ReturnType<typeof setTimeout>;
+  const result = new Promise<string>((resolve, reject) => {
+    timeout = setTimeout(() => reject(new Error("Timed out waiting for Home Assistant to render the template")), 15000);
+    subscription = Promise.resolve().then(() => hs.connection.subscribeMessage(
+      (event: RenderTemplateResult | RenderTemplateError) => {
+        if ("error" in event) {
+          if (event.level === "WARNING") console.warn("UIX: Template warning:", event.error);
+          else reject(new Error(event.error));
+        } else if (event.result === null || event.result === undefined || typeof event.result === "object") {
+          reject(new Error("Home Assistant returned a non-text template result"));
+        } else {
+          resolve(String(event.result));
+        }
+      },
+      { type: "render_template", template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables, strict: true, report_errors: true }
+    ));
+    subscription.catch(reject);
+  });
+  try {
+    return await result;
+  } finally {
+    clearTimeout(timeout!);
+    void subscription!.then((unsubscribe) => unsubscribe()).catch(() => {});
+  }
 }
 
 export async function bind_template(
