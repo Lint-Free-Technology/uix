@@ -35,7 +35,7 @@ Theme media-source templates also support theme macros and the `{# uix.debug #}`
 
 If a shared template subscription fails, UIX retries it while it has active consumers. The first retry is after five seconds; repeated failures increase the delay up to one minute. Existing consumers receive updates after the subscription is restored.
 
-Broker template directives and Forge strategy templates render once using Home Assistant's WebSocket template results. Home Assistant may convert numeric-looking text to a number before UIX receives it, so output such as `1.00` can become `1`.
+Broker template directives and Forge strategy templates render once. Home Assistant may convert numeric-looking text to a number before UIX receives it, so output such as `1.00` can become `1`.
 
 In UIX Forge, element templates and wrapper styling can also use the results of an Entities Spark, for example to show the number of entities with a label. See [Use a query result in templates](../forge/sparks/entities.md#use-a-query-result-in-templates).
 
