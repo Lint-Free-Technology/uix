@@ -1,3 +1,10 @@
+## [10.1.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.3...v10.1.0-beta.4) (2026-12-21)
+
+
+### 🐞 Bug Fixes
+
+* Broker and Forge strategy templates for non-admin users ([#828](https://github.com/Lint-Free-Technology/uix/issues/828)) ([08e58fe](https://github.com/Lint-Free-Technology/uix/commit/08e58fe390fb851317b70a90a9324ddc77571ceb))
+
 ## [10.1.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.2...v10.1.0-beta.3) (2026-12-21)
 
 
