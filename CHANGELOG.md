@@ -1,3 +1,11 @@
+## [10.1.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.2...v10.1.0-beta.3) (2026-12-21)
+
+
+### 🐞 Bug Fixes
+
+* **tooltip:** support Web Awesome tooltip__popup part ([#810](https://github.com/Lint-Free-Technology/uix/issues/810)) ([#819](https://github.com/Lint-Free-Technology/uix/issues/819)) ([944ba07](https://github.com/Lint-Free-Technology/uix/commit/944ba071d38972bda35591aa2345aa54b929c7d9))
+* lock confirmation templates for non-admin users silently fails ([#827](https://github.com/Lint-Free-Technology/uix/issues/827)) ([923e897](https://github.com/Lint-Free-Technology/uix/commit/923e897cad242be9d1500e4e6c157d3315e82c12)), closes [#826](https://github.com/Lint-Free-Technology/uix/issues/826)
+
 ## [10.1.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.1...v10.1.0-beta.2) (2026-12-19)
 
 
