@@ -138,15 +138,15 @@ export function standardTemplateVariables(hs: any, variables: Record<string, any
 }
 
 /** Render a template once without creating a websocket subscription. */
-export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
+export async function render_template_rest(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
   const hs = await hass();
   const result = await hs.callApi("POST", "template", { template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables });
   if (typeof result !== "string") throw new Error("Home Assistant returned a non-string template result");
   return result;
 }
 
-/** Render one confirmation using the authenticated user's template subscription. */
-export async function renderLockConfirmationTemplate(template: string, variables: Record<string, any> = {}): Promise<string> {
+/** Render a template once using the authenticated user's template subscription. */
+export async function render_template(template: string, variables: Record<string, any> = {}, includeStandardContext = false): Promise<string> {
   const hs = await hass();
   let subscription: Promise<() => Promise<void>>;
   let timeout: ReturnType<typeof setTimeout>;
@@ -155,7 +155,7 @@ export async function renderLockConfirmationTemplate(template: string, variables
     subscription = Promise.resolve().then(() => hs.connection.subscribeMessage(
       (event: RenderTemplateResult | RenderTemplateError) => {
         if ("error" in event) {
-          if (event.level === "WARNING") console.warn("UIX: Lock confirmation template warning:", event.error);
+          if (event.level === "WARNING") console.warn("UIX: Template warning:", event.error);
           else reject(new Error(event.error));
         } else if (event.result === null || event.result === undefined || typeof event.result === "object") {
           reject(new Error("Home Assistant returned a non-text template result"));
@@ -163,7 +163,7 @@ export async function renderLockConfirmationTemplate(template: string, variables
           resolve(String(event.result));
         }
       },
-      { type: "render_template", template, variables: standardTemplateVariables(hs, variables), strict: true, report_errors: true }
+      { type: "render_template", template, variables: includeStandardContext ? standardTemplateVariables(hs, variables) : variables, strict: true, report_errors: true }
     ));
     subscription.catch(reject);
   });

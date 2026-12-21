@@ -31,7 +31,7 @@ new Function('require', 'module', 'exports', code)(name => {
   if (name === './browser_id') return { BrowserID: () => 'wall-tablet' };
   if (name === './hass') return { hass: async () => hs };
   if (name === './common/parse-duration') return { parseDuration: value => typeof value === 'number' ? value : 0 };
-  if (name === './templates') return { hasTemplate: value => value.includes('{{'), renderLockConfirmationTemplate: async value => value };
+  if (name === './templates') return { hasTemplate: value => value.includes('{{'), render_template: async value => value };
   throw new Error(`Unexpected import: ${name}`);
 }, mod, mod.exports);
 (async () => {
@@ -79,8 +79,8 @@ new Function('require', 'module', 'exports', code)(name => {
   if (name === './common/parse-duration') return { parseDuration: value => typeof value === 'number' ? value : 0 };
   if (name === './templates') return {
     hasTemplate: value => value.includes('{{'),
-    renderLockConfirmationTemplate: async (value, variables) => {
-      calls.push({ value, variables });
+    render_template: async (value, variables, standard) => {
+      calls.push({ value, variables, standard });
       if (fail) throw new Error('template error');
       return value.includes('entity_name') ? variables.config.element.entity : 'Dev';
     },
@@ -93,6 +93,7 @@ new Function('require', 'module', 'exports', code)(name => {
   assert.equal(await mod.exports.requestLockAccess(args), true);
   assert.deepEqual(dialog, { title: 'Dev', text: 'light.bed_light' });
   assert.equal(calls.length, 2);
+  assert.equal(calls[1].standard, true);
   assert.equal(calls[1].variables.config.element.entity, 'light.bed_light');
   confirmation = '{{ entity_name(config.element.entity) }}';
   assert.equal(await mod.exports.requestLockAccess(args), true);

@@ -1,10 +1,10 @@
-"""One-shot lock template subscriptions handle results, errors and cleanup."""
+"""One-shot template subscriptions handle results, errors and cleanup."""
 
 import subprocess
 from pathlib import Path
 
 
-def test_confirmation_template_subscription() -> None:
+def test_one_shot_template_subscription() -> None:
     subprocess.run(
         ["node", "-e", r"""
 const assert = require('node:assert/strict');
@@ -32,12 +32,12 @@ new Function('require', 'module', 'exports', code)(name => {
   if (name === './panel') return { getKnownPanelState: () => ({ panel: { title: 'Dashboard' }, hash: 'view' }) };
   throw Error(name);
 }, mod, mod.exports);
-const render = mod.exports.renderLockConfirmationTemplate;
+const render = mod.exports.render_template;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const unsubscribe = async () => { unsubscribed++; };
 (async () => {
   const variables = { config: { element: { entity: 'light.bed_light' } } };
-  const first = render('{{ entity_name(config.element.entity) }}', variables);
+  const first = render('{{ entity_name(config.element.entity) }}', variables, true);
   await flush();
   assert.deepEqual(request, { type: 'render_template', template: '{{ entity_name(config.element.entity) }}',
     variables: { user: 'Tablet', browser: 'tablet', panel: { title: 'Dashboard' }, hash: 'view', ...variables },
@@ -61,6 +61,7 @@ const unsubscribe = async () => { unsubscribed++; };
 
   const disconnected = render('{{ user }}');
   await flush();
+  assert.deepEqual(request.variables, {});
   rejectSubscription(new Error('connection lost'));
   await assert.rejects(disconnected, /connection lost/);
   await flush();
