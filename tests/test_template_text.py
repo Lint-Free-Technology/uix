@@ -1,37 +1,9 @@
-"""One-shot text rendering for Forge strategies and Broker directives."""
+"""Template rendering for Forge strategies and Broker directives."""
 
 import pytest
 from ha_testcontainer.visual.scenario_runner import clear_scenario, goto_scenario, push_scenario
 
 from test_broker_lock_migration import _registered_broker_file
-
-
-@pytest.mark.parametrize("role", ["admin", "user"])
-@pytest.mark.parametrize("template", [
-    "{{ 42 }}",
-    "{{ true }}",
-    "{{ none }}",
-    "{{ '1.00' }}",
-    "{{ 'True' }}",
-    "{{ {'key': [1, 2]} | tojson }}",
-    "  {{ directive.value }}  ",
-    "{% for i in range(2) %}{{ i }}{% endfor %}",
-])
-def test_template_text_matches_rest_for_each_role(ha, ha_user_client, role, template):
-    variables = {"directive": {"value": "hello"}}
-    expected = ha.api("POST", "template", json={"template": template, "variables": variables})
-    assert expected.ok
-    client = ha if role == "admin" else ha_user_client()
-    result = client._ws_call({"id": 1, "type": "uix/render_template", "template": template, "variables": variables})
-    assert result["success"], result
-    assert result["result"] == expected.text
-
-
-def test_template_text_reports_render_errors(ha_user_client):
-    result = ha_user_client()._ws_call({"id": 1, "type": "uix/render_template", "template": "{{ missing.value }}"})
-    assert not result["success"]
-    assert result["error"]["code"] == "template_error"
-    assert "missing" in result["error"]["message"]
 
 
 @pytest.mark.parametrize("role", ["admin", "user"])
@@ -44,7 +16,7 @@ def test_forge_strategy_templates_for_each_role(ha, ha_scenario_page, ha_url, ha
             "path": "strategy-template-roles",
             "strategy": {"type": "custom:uix-forge", "forge": {"mold": "strategy"}, "element": {
                 "title": "{{ 'Strategy' }}",
-                "cards": "{{ [{'type': 'markdown', 'content': 'Strategy template result'}] | tojson }}",
+                "cards": "{{ [{'type': 'markdown', 'content': 'Strategy template result'}] }}",
             }},
         }]},
     }
@@ -71,6 +43,6 @@ def test_broker_template_for_each_role(ha, ha_scenario_page, ha_url, ha_lovelace
         try:
             with ha_scenario_page(scenario) as page:
                 goto_scenario(page, ha_url, ha_lovelace_url_path, scenario["view_path"])
-                page.get_by_text("Broker value 1.00", exact=True).wait_for(state="attached", timeout=15000)
+                page.get_by_text("Broker value 1", exact=True).wait_for(state="attached", timeout=15000)
         finally:
             clear_scenario(ha, ha_lovelace_url_path)

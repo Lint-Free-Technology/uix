@@ -14,7 +14,6 @@ DATA_FRONTEND_ASSET_SNAPSHOT = f"{DOMAIN}_frontend_asset_snapshot"
 
 WS_CONNECT = f"{DOMAIN}/connect"
 WS_LOG = f"{DOMAIN}/log"
-WS_RENDER_TEMPLATE = f"{DOMAIN}/render_template"
 
 CONF_FOUNDRIES = "foundries"
 CONF_UIX_BROKER = "uix_broker"

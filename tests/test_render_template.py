@@ -77,6 +77,21 @@ const unsubscribe = async () => { unsubscribed++; };
   await flush();
   assert.equal(unsubscribed, 3);
   assert.equal(timers.size, 0);
+
+  for (const value of [1, true, null, { key: [1, 2] }, ['a', 'b']]) {
+    const native = render('{{ value }}', {}, false, { nativeResult: true, strict: false });
+    await flush();
+    assert.equal(request.strict, false);
+    callback({ result: value });
+    resolveSubscription(unsubscribe);
+    assert.deepEqual(await native, value);
+    await flush();
+  }
+  assert.equal(mod.exports.templateResultAsText(1), '1');
+  assert.equal(mod.exports.templateResultAsText(true), 'True');
+  assert.equal(mod.exports.templateResultAsText(null), 'None');
+  assert.equal(mod.exports.templateResultAsText({ key: [1, 2] }), '{"key":[1,2]}');
+  assert.equal(unsubscribed, 8);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """],
         cwd=Path(__file__).resolve().parent.parent,

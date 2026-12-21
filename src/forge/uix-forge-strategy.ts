@@ -1,6 +1,6 @@
 import { buildBillets, buildMacros } from "../helpers/apply_uix";
 import { ensureBuiltinDashboardStrategy, ensureBuiltinSectionStrategy } from "../helpers/dom/ensure-element";
-import { hasTemplate, render_template_text } from "../helpers/templates";
+import { hasTemplate, render_template, templateResultAsText } from "../helpers/templates";
 import { applyConfigSparks, cloneConfig, setConfigValue } from "./config-transform";
 import { applyEntitiesSparks, entitiesSparkSets, entitiesSparkSignature, hasEntitiesSparks, queryOnlyEntitiesSparkSets } from "./entities-transform";
 import { entitySelectionHass, loadSelectionRegistries, selectionRegistries, selectionRegistryKinds } from "./entity-selection-registries";
@@ -136,7 +136,9 @@ function replaceNestedTemplateDelimiters(value: string, pairs: TemplatePair[]): 
   return output;
 }
 
-function parseStructuralTemplateResult(value: string): { value: any; opaque: boolean } {
+function parseStructuralTemplateResult(result: any): { value: any; opaque: boolean } {
+  if (result !== null && typeof result === "object") return { value: result, opaque: true };
+  const value = templateResultAsText(result);
   const trimmed = value.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return { value, opaque: false };
   try {
@@ -179,9 +181,9 @@ async function resolveTemplates(
   const macroStr = buildMacros(macros, template);
   const billetStr = buildBillets(billets, `${macroStr}${template}`);
   // Strategy generation must not wait for an initial view render merely to
-  // obtain panel variables. `render_template_text` supplies the latest known
+  // obtain panel variables. `render_template` supplies the latest known
   // standard UIX context and falls back to a safe empty panel context.
-  const parsed = parseStructuralTemplateResult(await render_template_text(`${macroStr}${billetStr}${template}`, context, true));
+  const parsed = parseStructuralTemplateResult(await render_template(`${macroStr}${billetStr}${template}`, context, true, { nativeResult: true, strict: false }));
   if (parsed.opaque) opaquePaths.add(JSON.stringify(path));
   return { value: parsed.value, opaquePaths };
 }

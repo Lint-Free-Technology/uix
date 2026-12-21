@@ -5,8 +5,6 @@ from homeassistant.components.websocket_api import (
     async_register_command,
 )
 from homeassistant.components import websocket_api
-from homeassistant.exceptions import TemplateError
-from homeassistant.helpers.template import Template
 import voluptuous as vol
 
 from .helpers import check_all_broker_files, get_all_broker_configs, resolve_foundries, get_all_foundries, validate_broker_file, validate_foundry_file, check_all_foundry_files
@@ -20,7 +18,6 @@ from .const import (
     DOMAIN,
     WS_CONNECT,
     WS_LOG,
-    WS_RENDER_TEMPLATE,
     WS_GET_FOUNDRIES,
     WS_SET_FOUNDRY,
     WS_DELETE_FOUNDRY,
@@ -54,21 +51,6 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_connection(hass: HomeAssistant) -> None:
     snapshot = await async_get_frontend_asset_snapshot(hass)
     version = snapshot.version
-
-    @websocket_api.websocket_command({
-        vol.Required("type"): WS_RENDER_TEMPLATE,
-        vol.Required("template"): str,
-        vol.Optional("variables", default=dict): dict,
-    })
-    @callback
-    def handle_render_template(hass: HomeAssistant, connection, msg):
-        """Render once as text, like the REST API, for any authenticated user."""
-        try:
-            result = Template(msg["template"], hass).async_render(msg["variables"], parse_result=False)
-        except (ValueError, TemplateError) as err:
-            connection.send_error(msg["id"], "template_error", str(err))
-            return
-        connection.send_result(msg["id"], result)
 
     @websocket_api.websocket_command(
         {
@@ -459,7 +441,6 @@ async def async_setup_connection(hass: HomeAssistant) -> None:
 
     async_register_lock_commands(hass)
     async_register_command(hass, handle_connect)
-    async_register_command(hass, handle_render_template)
     async_register_command(hass, handle_log)
     async_register_command(hass, handle_get_foundries)
     async_register_command(hass, handle_set_foundry)
