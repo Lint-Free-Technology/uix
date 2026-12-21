@@ -1,6 +1,6 @@
 import { BrowserID } from "./browser_id";
 import { hass } from "./hass";
-import { hasTemplate, render_template } from "./templates";
+import { hasTemplate, renderLockConfirmationTemplate } from "./templates";
 import { parseDuration } from "./common/parse-duration";
 
 export interface LockEntry {
@@ -240,8 +240,15 @@ export const requestLockAccess = async ({ config, anchor, user, templateVariable
     }
     const confirmation = result.confirmation;
     if (confirmation !== undefined && confirmation !== false) {
-      const render = async (value?: string): Promise<string | undefined> =>
-        value !== undefined && hasTemplate(value) ? render_template(value, templateVariables, true) : value;
+      const render = async (value?: string): Promise<string | undefined> => {
+        if (value === undefined || !hasTemplate(value)) return value;
+        try {
+          return await renderLockConfirmationTemplate(value, templateVariables);
+        } catch (error) {
+          console.error("UIX: Failed to render lock confirmation template:", error);
+          throw error;
+        }
+      };
       const confirmed = await helpers.showConfirmationDialog(anchor, {
         title: await render(typeof confirmation === "object" ? confirmation.title : undefined),
         text: await render(typeof confirmation === "string" ? confirmation : typeof confirmation === "object" ? confirmation.text : undefined),

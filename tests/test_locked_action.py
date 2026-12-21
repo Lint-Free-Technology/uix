@@ -8,6 +8,53 @@ from ha_testcontainer.visual.scenario_runner import clear_scenario, goto_scenari
 pytestmark = pytest.mark.usefixtures("ha_lock_file")
 
 
+@pytest.mark.parametrize("user_role", ["admin", "user"])
+def test_spark_confirmation_template_renders_for_non_admin(ha, ha_scenario_page, ha_url, ha_lovelace_url_path, user_role):
+    scenario = {
+        "id": "backend_templated_confirmation",
+        "view_path": "backend-templated-confirmation",
+        "user": user_role,
+        "card": {
+            "type": "custom:uix-forge",
+            "forge": {"mold": "card", "sparks": [{"type": "lock", "for": "hui-tile-card $ ha-card", "secure_locks": "test_templated_confirmation"}]},
+            "element": {"type": "tile", "entity": "light.bed_light"},
+        },
+    }
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        with ha_scenario_page(scenario) as page:
+            goto_scenario(page, ha_url, ha_lovelace_url_path, scenario["view_path"])
+            page.locator("[data-uix-forge-lock-id]").first.click()
+            page.get_by_text("Hello", exact=False).first.wait_for(timeout=10000)
+            page.get_by_text("Bed Light", exact=True).last.wait_for(timeout=10000)
+            page.get_by_role("button", name="OK", exact=True).click()
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+def test_spark_confirmation_template_error_is_reported(ha, ha_scenario_page, ha_url, ha_lovelace_url_path):
+    scenario = {
+        "id": "backend_invalid_confirmation",
+        "view_path": "backend-invalid-confirmation",
+        "user": "user",
+        "card": {
+            "type": "custom:uix-forge",
+            "forge": {"mold": "card", "sparks": [{"type": "lock", "for": "hui-tile-card $ ha-card", "secure_locks": "test_invalid_confirmation"}]},
+            "element": {"type": "tile", "entity": "light.bed_light"},
+        },
+    }
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        with ha_scenario_page(scenario) as page:
+            goto_scenario(page, ha_url, ha_lovelace_url_path, scenario["view_path"])
+            with page.expect_console_message(predicate=lambda msg: "Failed to render lock confirmation template" in msg.text, timeout=10000) as event:
+                page.locator("[data-uix-forge-lock-id]").first.click()
+            assert "missing" in event.value.text
+            assert page.get_by_role("button", name="OK", exact=True).count() == 0
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
 @pytest.mark.parametrize("lock_mode", ["frontend", "backend"])
 def test_locked_action_runs_after_confirmation(ha, ha_page, ha_url, ha_lovelace_url_path, lock_mode):
     lock_config = ({"locks": [{"admins": True, "confirmation": {"title": "Second Lock"}}]}

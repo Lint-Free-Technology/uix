@@ -31,7 +31,7 @@ new Function('require', 'module', 'exports', code)(name => {
   if (name === './browser_id') return { BrowserID: () => 'wall-tablet' };
   if (name === './hass') return { hass: async () => hs };
   if (name === './common/parse-duration') return { parseDuration: value => typeof value === 'number' ? value : 0 };
-  if (name === './templates') return { hasTemplate: value => value.includes('{{'), render_template: async value => value };
+  if (name === './templates') return { hasTemplate: value => value.includes('{{'), renderLockConfirmationTemplate: async value => value };
   throw new Error(`Unexpected import: ${name}`);
 }, mod, mod.exports);
 (async () => {
@@ -64,6 +64,8 @@ let confirmation = { title: '{{ user }}', text: '{{ entity_name(config.element.e
 let dialog;
 let fail = false;
 const calls = [];
+const errors = [];
+console.error = (...args) => errors.push(args);
 const hs = { callWS: async msg => msg.type === 'uix/lock/status'
   ? { state: 'challenge', confirmation } : { allowed: true, confirmation } };
 global.window = { loadCardHelpers: async () => ({
@@ -77,8 +79,8 @@ new Function('require', 'module', 'exports', code)(name => {
   if (name === './common/parse-duration') return { parseDuration: value => typeof value === 'number' ? value : 0 };
   if (name === './templates') return {
     hasTemplate: value => value.includes('{{'),
-    render_template: async (value, variables, standard) => {
-      calls.push({ value, variables, standard });
+    renderLockConfirmationTemplate: async (value, variables) => {
+      calls.push({ value, variables });
       if (fail) throw new Error('template error');
       return value.includes('entity_name') ? variables.config.element.entity : 'Dev';
     },
@@ -91,7 +93,6 @@ new Function('require', 'module', 'exports', code)(name => {
   assert.equal(await mod.exports.requestLockAccess(args), true);
   assert.deepEqual(dialog, { title: 'Dev', text: 'light.bed_light' });
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].standard, true);
   assert.equal(calls[1].variables.config.element.entity, 'light.bed_light');
   confirmation = '{{ entity_name(config.element.entity) }}';
   assert.equal(await mod.exports.requestLockAccess(args), true);
@@ -107,6 +108,8 @@ new Function('require', 'module', 'exports', code)(name => {
   dialog = undefined;
   assert.equal(await mod.exports.requestLockAccess(args), false);
   assert.equal(dialog, undefined);
+  assert.match(errors[0][0], /lock confirmation template/i);
+  assert.match(errors[0][1].message, /template error/);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """, str(LOCK_ACCESS_TS)], cwd=REPO_ROOT, check=True,
     )

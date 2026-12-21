@@ -145,6 +145,36 @@ export async function render_template(template: string, variables: Record<string
   return result;
 }
 
+/** Render one confirmation using the authenticated user's template subscription. */
+export async function renderLockConfirmationTemplate(template: string, variables: Record<string, any> = {}): Promise<string> {
+  const hs = await hass();
+  let subscription: Promise<() => Promise<void>>;
+  let timeout: ReturnType<typeof setTimeout>;
+  const result = new Promise<string>((resolve, reject) => {
+    timeout = setTimeout(() => reject(new Error("Timed out waiting for Home Assistant to render the template")), 15000);
+    subscription = Promise.resolve().then(() => hs.connection.subscribeMessage(
+      (event: RenderTemplateResult | RenderTemplateError) => {
+        if ("error" in event) {
+          if (event.level === "WARNING") console.warn("UIX: Lock confirmation template warning:", event.error);
+          else reject(new Error(event.error));
+        } else if (event.result === null || event.result === undefined || typeof event.result === "object") {
+          reject(new Error("Home Assistant returned a non-text template result"));
+        } else {
+          resolve(String(event.result));
+        }
+      },
+      { type: "render_template", template, variables: standardTemplateVariables(hs, variables), strict: true, report_errors: true }
+    ));
+    subscription.catch(reject);
+  });
+  try {
+    return await result;
+  } finally {
+    clearTimeout(timeout!);
+    void subscription!.then((unsubscribe) => unsubscribe()).catch(() => {});
+  }
+}
+
 export async function bind_template(
   callback: (string) => void,
   template: string,
