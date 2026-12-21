@@ -9,7 +9,7 @@ pytestmark = pytest.mark.usefixtures("ha_lock_file")
 
 
 @pytest.mark.parametrize("user_role", ["admin", "user"])
-def test_spark_confirmation_template_renders_for_non_admin(ha, ha_scenario_page, ha_url, ha_lovelace_url_path, user_role):
+def test_spark_confirmation_template_renders_for_user_roles(ha, ha_scenario_page, ha_url, ha_lovelace_url_path, user_role):
     scenario = {
         "id": "backend_templated_confirmation",
         "view_path": "backend-templated-confirmation",
