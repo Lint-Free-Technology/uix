@@ -1,3 +1,11 @@
+## [10.1.0-beta.6](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.5...v10.1.0-beta.6) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* **forge:** support registry loading without Object.fromEntries which may be missing from early supports es2017 browsers ([#833](https://github.com/Lint-Free-Technology/uix/issues/833)) ([420db02](https://github.com/Lint-Free-Technology/uix/commit/420db028fa2ffb92e4d6ce5b50eb5f31c1b1b5d7))
+* preserve first history chart spacing ([#840](https://github.com/Lint-Free-Technology/uix/issues/840)) ([d226d4f](https://github.com/Lint-Free-Technology/uix/commit/d226d4f253bbebc49f8c83cd50a2dea4b3c3f0bf)), closes [#839](https://github.com/Lint-Free-Technology/uix/issues/839)
+
 ## [10.1.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.4...v10.1.0-beta.5) (2026-12-22)
 
 
