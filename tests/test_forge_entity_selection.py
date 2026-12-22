@@ -128,3 +128,41 @@ const select = () => selectEntities(spark, entitySelectionHass(hass)).ids;
         "requests": ["config/label_registry/list", "config/label_registry/list"],
         "originalHass": False,
     }
+
+
+def test_selection_registries_load_without_object_from_entries() -> None:
+    results = run_selection(
+        """
+import { loadSelectionRegistries, selectionRegistries } from "./src/forge/entity-selection-registries";
+const hass = {
+  connection: {
+    subscribeEvents: async () => {},
+    sendMessagePromise: async ({ type }) => type === "config/entity_registry/list"
+      ? [{ entity_id: "sensor.bed", config_entry_id: "entry-1", hidden_by: "user" }]
+      : [{ label_id: "__proto__", name: "Special label" }],
+  },
+};
+(async () => {
+  const fromEntries = Object.fromEntries;
+  try {
+    Object.fromEntries = undefined;
+    await loadSelectionRegistries(hass, ["entity", "label"]);
+    const { entity, label } = selectionRegistries(hass);
+    console.log(JSON.stringify({
+      entity: entity?.["sensor.bed"],
+      label: label?.["__proto__"],
+      ownsLabel: label && Object.prototype.hasOwnProperty.call(label, "__proto__"),
+      normalPrototype: label && Object.getPrototypeOf(label) === Object.prototype,
+    }));
+  } finally {
+    Object.fromEntries = fromEntries;
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
+    )
+    assert results == {
+        "entity": {"config_entry_id": "entry-1", "hidden_by": "user"},
+        "label": {"name": "Special label"},
+        "ownsLabel": True,
+        "normalPrototype": True,
+    }
