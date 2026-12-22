@@ -1,3 +1,10 @@
+## [10.1.0-beta.7](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.6...v10.1.0-beta.7) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* allow touch scrolling over lock overlays ([#841](https://github.com/Lint-Free-Technology/uix/issues/841)) ([2d44ccf](https://github.com/Lint-Free-Technology/uix/commit/2d44ccffc54e4b3a1bfcf579c841de092e976146)), closes [#838](https://github.com/Lint-Free-Technology/uix/issues/838)
+
 ## [10.1.0-beta.6](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.5...v10.1.0-beta.6) (2026-12-22)
 
 
