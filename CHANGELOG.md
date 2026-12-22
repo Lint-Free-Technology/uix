@@ -1,3 +1,10 @@
+## [10.1.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.4...v10.1.0-beta.5) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* panel template context on hard load ([#832](https://github.com/Lint-Free-Technology/uix/issues/832)) ([bb2e1c0](https://github.com/Lint-Free-Technology/uix/commit/bb2e1c06d6cf7584f4fffe4cdfbdf4ee1174d283))
+
 ## [10.1.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.3...v10.1.0-beta.4) (2026-12-21)
 
 
