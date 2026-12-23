@@ -1,3 +1,10 @@
+## [10.1.0-beta.9](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.8...v10.1.0-beta.9) (2026-12-23)
+
+
+### 🐞 Bug Fixes
+
+* keep lock overlay below dashboard header updating lock overlay z-index defauklt to 3 from 10 ([#847](https://github.com/Lint-Free-Technology/uix/issues/847)) ([cd57527](https://github.com/Lint-Free-Technology/uix/commit/cd575278a135f228e2974b498233967023137d17)), closes [#846](https://github.com/Lint-Free-Technology/uix/issues/846)
+
 ## [10.1.0-beta.8](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.7...v10.1.0-beta.8) (2026-12-23)
 
 
