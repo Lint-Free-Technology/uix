@@ -24,6 +24,7 @@ const builds = [...configs, testCard];
 assert.deepEqual(builds.map(({ output }) => output.file), [
   "custom_components/uix/uix.js",
   "custom_components/uix/uixFrame.js",
+  "custom_components/uix/uixToolsPanel.js",
   "custom_components/uix/uixCustomSidebarPanel.js",
   "tests/test-custom-card/dist/my-awesome-card.js",
 ]);
