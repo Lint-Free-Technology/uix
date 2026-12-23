@@ -1,0 +1,55 @@
+id: history_graph_first_chart
+description: "History charts retain first-chart spacing when UIX is applied"
+view_path: history-graph-first-chart
+
+cards:
+  - type: history-graph
+    title: Numeric history
+    entities:
+      - input_number.test_number
+  - type: history-graph
+    title: State history
+    entities:
+      - input_boolean.test_boolean
+  - type: history-graph
+    title: Mixed history
+    entities:
+      - input_number.test_number
+      - input_boolean.test_boolean
+
+interactions:
+  - type: set_viewport
+    width: 1280
+    height: 1100
+  - type: wait
+    ms: 2000
+
+assertions:
+  - type: css_property
+    root: ["hui-grid-section", "div.card:nth-of-type(1) hui-history-graph-card", "state-history-charts"]
+    selector: "uix-node + .entry-container.line"
+    property: borderTopWidth
+    expected: "0px"
+  - type: css_property
+    root: ["hui-grid-section", "div.card:nth-of-type(1) hui-history-graph-card", "state-history-charts"]
+    selector: "uix-node + .entry-container.line"
+    property: marginTop
+    expected: "0px"
+  - type: css_property
+    root: ["hui-grid-section", "div.card:nth-of-type(2) hui-history-graph-card", "state-history-charts"]
+    selector: "uix-node + .entry-container.timeline"
+    property: borderTopWidth
+    expected: "0px"
+  - type: css_property
+    root: ["hui-grid-section", "div.card:nth-of-type(2) hui-history-graph-card", "state-history-charts"]
+    selector: "uix-node + .entry-container.timeline"
+    property: marginTop
+    expected: "16px"
+  - type: css_property
+    root: ["hui-grid-section", "div.card:nth-of-type(3) hui-history-graph-card", "state-history-charts"]
+    selector: ".entry-container + .entry-container"
+    property: borderTopWidth
+    expected: "2px"
+  - type: snapshot
+    name: "history_graph_first_chart"
+    threshold: 0.02

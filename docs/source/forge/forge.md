@@ -1216,4 +1216,4 @@ image: https://demo.home-assistant.io/stub_config/floorplan.png
         - entity: sun.sun
     ```
 
-Forge supports both frontend and secure locks through the [lock spark](./sparks/lock.md).
+Forge supports both frontend and secure locks through the [lock spark](./sparks/lock.md). The lock overlay's stack order can be customised when card content appears above it.

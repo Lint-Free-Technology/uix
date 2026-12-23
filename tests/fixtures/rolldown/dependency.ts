@@ -1,0 +1,1 @@
+export const initialTab = "native";

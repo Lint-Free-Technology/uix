@@ -1,3 +1,43 @@
+## [10.1.0-beta.9](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.8...v10.1.0-beta.9) (2026-12-23)
+
+
+### 🐞 Bug Fixes
+
+* keep lock overlay below dashboard header updating lock overlay z-index defauklt to 3 from 10 ([#847](https://github.com/Lint-Free-Technology/uix/issues/847)) ([cd57527](https://github.com/Lint-Free-Technology/uix/commit/cd575278a135f228e2974b498233967023137d17)), closes [#846](https://github.com/Lint-Free-Technology/uix/issues/846)
+
+## [10.1.0-beta.8](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.7...v10.1.0-beta.8) (2026-12-23)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** override parse5 to 8.1.1 ([#844](https://github.com/Lint-Free-Technology/uix/issues/844)) ([af94b47](https://github.com/Lint-Free-Technology/uix/commit/af94b47feec30f0188992866e617c5a8eb0bacf5))
+
+### ⚙️ Miscellaneous
+
+* migrate frontend bundles to Rolldown ([#834](https://github.com/Lint-Free-Technology/uix/issues/834)) ([6c2536b](https://github.com/Lint-Free-Technology/uix/commit/6c2536b9bdacfe07cca73180cc3aca7ebd53c6dc))
+
+## [10.1.0-beta.7](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.6...v10.1.0-beta.7) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* allow touch scrolling over lock overlays ([#841](https://github.com/Lint-Free-Technology/uix/issues/841)) ([2d44ccf](https://github.com/Lint-Free-Technology/uix/commit/2d44ccffc54e4b3a1bfcf579c841de092e976146)), closes [#838](https://github.com/Lint-Free-Technology/uix/issues/838)
+
+## [10.1.0-beta.6](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.5...v10.1.0-beta.6) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* **forge:** support registry loading without Object.fromEntries which may be missing from early supports es2017 browsers ([#833](https://github.com/Lint-Free-Technology/uix/issues/833)) ([420db02](https://github.com/Lint-Free-Technology/uix/commit/420db028fa2ffb92e4d6ce5b50eb5f31c1b1b5d7))
+* preserve first history chart spacing ([#840](https://github.com/Lint-Free-Technology/uix/issues/840)) ([d226d4f](https://github.com/Lint-Free-Technology/uix/commit/d226d4f253bbebc49f8c83cd50a2dea4b3c3f0bf)), closes [#839](https://github.com/Lint-Free-Technology/uix/issues/839)
+
+## [10.1.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.4...v10.1.0-beta.5) (2026-12-22)
+
+
+### 🐞 Bug Fixes
+
+* panel template context on hard load ([#832](https://github.com/Lint-Free-Technology/uix/issues/832)) ([bb2e1c0](https://github.com/Lint-Free-Technology/uix/commit/bb2e1c06d6cf7584f4fffe4cdfbdf4ee1174d283))
+
 ## [10.1.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.3...v10.1.0-beta.4) (2026-12-21)
 
 

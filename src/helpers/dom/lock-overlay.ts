@@ -265,7 +265,7 @@ export class UixLockOverlay {
       "padding-right": "var(--uix-lock-target-border-right-width, 0px)",
       "padding-bottom": "var(--uix-lock-target-border-bottom-width, 0px)",
       "padding-left": "var(--uix-lock-target-border-left-width, 0px)",
-      "z-index": "var(--uix-lock-z-index, 10)",
+      "z-index": "var(--uix-lock-z-index, 3)",
       display: "var(--uix-lock-display, block)", "align-items": "center", "justify-content": "center",
       cursor: "var(--uix-lock-cursor, pointer)", "user-select": "none",
       "-webkit-user-select": "none",
