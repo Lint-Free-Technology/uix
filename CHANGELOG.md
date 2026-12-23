@@ -1,3 +1,14 @@
+## [10.1.0-beta.8](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.7...v10.1.0-beta.8) (2026-12-23)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** override parse5 to 8.1.1 ([#844](https://github.com/Lint-Free-Technology/uix/issues/844)) ([af94b47](https://github.com/Lint-Free-Technology/uix/commit/af94b47feec30f0188992866e617c5a8eb0bacf5))
+
+### ⚙️ Miscellaneous
+
+* migrate frontend bundles to Rolldown ([#834](https://github.com/Lint-Free-Technology/uix/issues/834)) ([6c2536b](https://github.com/Lint-Free-Technology/uix/commit/6c2536b9bdacfe07cca73180cc3aca7ebd53c6dc))
+
 ## [10.1.0-beta.7](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.6...v10.1.0-beta.7) (2026-12-22)
 
 
