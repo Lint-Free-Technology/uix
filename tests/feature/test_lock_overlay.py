@@ -1,4 +1,4 @@
-"""Regression coverage for lock policy refreshes during user interaction."""
+"""Regression coverage for lock overlays and policy refreshes."""
 
 import subprocess
 from pathlib import Path
@@ -34,6 +34,21 @@ new Function('require', 'module', 'exports', code)(name => {
 }, mod, mod.exports);
 const flush = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
+  const overlayStyles = {};
+  const overlay = {
+    style: { setProperty: (key, value) => { overlayStyles[key] = value; } },
+    setAttribute() {}, appendChild() {}, addEventListener() {},
+  };
+  global.document = { createElement: tag => tag === 'div' ? overlay : {} };
+  global.window = { getComputedStyle: () => ({ position: 'relative' }) };
+  const target = { querySelector: () => null, appendChild() {} };
+  const touchLock = new mod.exports.UixLockOverlay({ id: 'touch-test', getUser: () => undefined });
+  touchLock.adapter = {};
+  touchLock.update = () => {};
+  touchLock.observeBorderCoverage = () => {};
+  assert.equal(touchLock.attach(target), overlay);
+  assert.equal(overlayStyles['touch-action'], undefined, 'the overlay must not block browser touch scrolling');
+
   const lock = new mod.exports.UixLockOverlay({ id: 'test', getUser: () => ({ is_admin: true }) });
   lock.configure({ locks: [{ code: '1234', confirmation: 'before' }] });
   lock.retryState.retryCount = 1;

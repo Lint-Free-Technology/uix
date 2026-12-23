@@ -267,7 +267,7 @@ export class UixLockOverlay {
       "padding-left": "var(--uix-lock-target-border-left-width, 0px)",
       "z-index": "var(--uix-lock-z-index, 10)",
       display: "var(--uix-lock-display, block)", "align-items": "center", "justify-content": "center",
-      cursor: "var(--uix-lock-cursor, pointer)", "touch-action": "none", "user-select": "none",
+      cursor: "var(--uix-lock-cursor, pointer)", "user-select": "none",
       "-webkit-user-select": "none",
     };
     Object.entries(styles).forEach(([name, value]) => overlay.style.setProperty(name, value));
