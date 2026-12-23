@@ -185,9 +185,11 @@ Use `for` to select the element to overlay. `action` chooses `tap`, `hold`, or `
 
 The lock overlay respects a set of CSS custom properties. Set these on the forged element's `uix.style` (or in a theme) to customise the look:
 
+The default stack order keeps the overlay below Home Assistant's dashboard header and sidebar when they share a stacking context. If card content appears above the overlay, adjust `--uix-lock-z-index` or the card's stacking context; a higher value can also place the overlay above the header.
+
 | CSS variable | Default | Description |
 | --- | --- | --- |
-| `--uix-lock-z-index` | `10` | Stack order of the overlay. |
+| `--uix-lock-z-index` | `3` | Stack order of the overlay. |
 | `--uix-lock-display` | `block` | CSS display of the lock overlay. Adjust for any positioning workarounds required with target element scenarios. |
 | `--uix-lock-opacity` | `0.5` | Opacity of the overlay (icon and background combined). |
 | `--uix-lock-background` | `transparent` | Background color of the overlay when locked. |
