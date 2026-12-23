@@ -18,9 +18,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
-import { rollup } from "rollup";
-import configs from "./rollup.config.mjs";
-import webAwesomeCompatibility from "./build/rollup-webawesome.mjs";
+import { rolldown } from "rolldown";
+import configs from "./rolldown.config.mjs";
+import webAwesomeCompatibility from "./build/webawesome-compatibility.mjs";
 
 const require = createRequire(import.meta.url);
 const input = require.resolve(
@@ -29,9 +29,9 @@ const input = require.resolve(
 const stateSetSource = readFileSync(input, "utf8");
 
 async function bundle(plugins = []) {
-  const build = await rollup({ input, plugins });
+  const build = await rolldown({ input, plugins, platform: "browser", transform: { target: "es2017" } });
   try {
-    const { output } = await build.generate({ format: "iife", name: "states" });
+    const { output } = await build.generate({ format: "iife", name: "states", minify: true });
     return output[0].code;
   } finally {
     await build.close();
