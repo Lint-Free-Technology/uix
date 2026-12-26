@@ -1,0 +1,299 @@
+{
+  "config": {
+    "create_entry": {
+      "refresh_message": "Nach dem Hinzufügen von UIX musst du die Seite neu laden, damit die Frontend-Ressource geladen wird. Klicke auf „Fertigstellen“ und lade dann die Seite neu."
+    },
+    "abort": {
+      "single_instance_allowed": "Es kann nur eine Instanz von UIX hinzugefügt werden.",
+      "old_frontend_script_resource": "Die widersprüchliche Frontend-Ressource {resource} ist als Dashboard-Ressource registriert. Bitte entferne sie, bevor du UIX hinzufügst.",
+      "old_frontend_script_extra_module": "Die widersprüchliche Frontend-Ressource {resource} ist als zusätzliches Modul registriert. Bitte entferne sie, bevor du UIX hinzufügst."
+    },
+    "step": {}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "UIX-Einstellungen",
+        "description": "{foundries_docs_link}",
+        "menu_options": {
+          "foundry_menu": "UI-Foundries verwalten",
+          "foundry_file_menu": "Foundry-Dateien verwalten",
+          "broker_settings": "Broker konfigurieren",
+          "broker_file_menu": "Broker-Dateien verwalten",
+          "custom_sidebar_panel_menu": "Eigene Panels in der Seitenleiste verwalten",
+          "performance_settings": "Leistungseinstellungen",
+          "experimental_settings": "Experimentelle Einstellungen",
+          "lock_menu": "Sichere UI-Sperren verwalten",
+          "lock_file_menu": "Dateien für sichere Sperren verwalten"
+        }
+      },
+      "foundry_menu": {
+        "title": "UI-Foundries",
+        "description": "{foundries_docs_link}\n\n**Geladene UI-Foundries:**\n{foundries_list}",
+        "menu_options": {
+          "add_foundry": "Foundry hinzufügen",
+          "edit_foundry": "Foundry bearbeiten",
+          "delete_foundry": "Foundry löschen"
+        }
+      },
+      "foundry_file_menu": {
+        "title": "Foundry-Dateien",
+        "description": "{foundries_docs_link}\n\n**Registrierte Foundry-Dateien:**\n{foundry_files_list}",
+        "menu_options": {
+          "register_foundry_file": "Foundry-Datei registrieren",
+          "deregister_foundry_file": "Registrierung einer Foundry-Datei aufheben",
+          "reload_foundry_files": "Foundry-Dateien neu laden"
+        }
+      },
+      "custom_sidebar_panel_menu": {
+        "title": "Eigene Panels in der Seitenleiste",
+        "description": "Erstelle in der Seitenleiste Links zu Seiten von Home Assistant oder zu Websites.\n\n**Eingerichtete Panels:**\n{panels_list}",
+        "menu_options": {
+          "add_custom_sidebar_panel": "Eigenes Panel hinzufügen",
+          "edit_custom_sidebar_panel": "Eigenes Panel bearbeiten",
+          "delete_custom_sidebar_panel": "Eigenes Panel löschen"
+        }
+      },
+      "performance_settings": {
+        "title": "Leistungseinstellungen",
+        "description": "Konfiguriere Leistungsoptimierungen für UIX.",
+        "data": {
+          "hass_throttle_enable": "Aktualisierung der Entitätszustände drosseln",
+          "hass_throttle_ms": "Drosselungsintervall",
+          "dialog_apply_after_show": "UIX-Gestaltung von Dialogen verzögern, bis sie vollständig geöffnet sind",
+          "disable_hash_template_variable": "Vorlagenvariable „hash“ und ihre Aktualisierung deaktivieren",
+          "disable_icon_styling": "Anpassung der Symbolgestaltung deaktivieren",
+          "disable_entity_picture_image_override": "Ersetzen von Entitätsbildern deaktivieren"
+        },
+        "data_description": {
+          "hass_throttle_enable": "Wenn aktiviert, wird das Dashboard seltener neu gezeichnet, sobald sich Entitätszustände schnell ändern.",
+          "hass_throttle_ms": "Mindestzeit zwischen zwei Neuzeichnungen durch geänderte Entitätszustände. Gilt nur bei aktivierter Drosselung.",
+          "dialog_apply_after_show": "Wenn aktiviert, werden UIX-Stile für Dialoge erst nach der Öffnungsanimation statt sofort angewendet. Das kann auf langsameren Geräten sichtbares Flackern verringern.",
+          "disable_hash_template_variable": "Wenn aktiviert, steht die Vorlagenvariable „hash“ (der Teil nach dem # in der URL) nicht zur Verfügung, und Änderungen daran lösen weder eine neue Bindung von UIX-Vorlagen noch Aktualisierungen von UIX Forge aus.",
+          "disable_icon_styling": "Wenn aktiviert, werden Symbolelemente (ha-icon, ha-state-icon, ha-svg-icon) nicht für eigene Gestaltung angepasst. Das kann die CPU-Last auf langsameren Geräten verringern.",
+          "disable_entity_picture_image_override": "Wenn aktiviert, werden Badge- und Markierungselemente (ha-entity-marker, ha-tile-icon, state-badge, ha-user-badge, ha-person-badge) nicht für eigene Entitätsbilder angepasst. Das kann die CPU-Last auf langsameren Geräten verringern."
+        }
+      },
+      "experimental_settings": {
+        "title": "Experimentelle Einstellungen",
+        "description": "Konfiguriere experimentelle Funktionen für UIX.",
+        "data": {
+          "always_patch_ha_card": "ha-card immer anpassen",
+          "style_frame_panels": "Panels gestalten, die als iframe geladen werden"
+        },
+        "data_description": {
+          "always_patch_ha_card": "Wenn aktiviert, wird ha-card immer angepasst, auch wenn es keine Kartenkonfiguration gibt. Dadurch funktioniert die Anpassung auch, wenn ha-card in Einstellungsseiten oder eigenen Panels verwendet wird.",
+          "style_frame_panels": "Wenn aktiviert, wird die Gestaltung des UIX-Designs auch innerhalb unterstützter Frames von Apps und eigenen Panels angewendet."
+        }
+      },
+      "broker_settings": {
+        "title": "UIX Broker",
+        "description": "Gib das kanonische UIX-Broker-Objekt mit seinen Interaktionen unter dem Schlüssel `uix_broker` ein.",
+        "data": {
+          "uix_broker": "Broker-Konfiguration"
+        }
+      },
+      "broker_file_menu": {
+        "title": "Broker-Dateien",
+        "description": "**Registrierte Broker-Dateien:**\n{broker_files_list}",
+        "menu_options": {
+          "register_broker_file": "Broker-Datei registrieren",
+          "deregister_broker_file": "Registrierung einer Broker-Datei aufheben",
+          "reload_broker_files": "Broker-Dateien neu laden"
+        }
+      },
+      "register_broker_file": {
+        "title": "Broker-Datei registrieren",
+        "description": "Gib den Pfad zu einer YAML-Datei ein, die Broker-Interaktionen unter dem Schlüssel „uix_broker“ auf oberster Ebene enthält. Der Pfad kann absolut oder relativ zum Konfigurationsverzeichnis von Home Assistant sein.",
+        "data": {
+          "file_path": "Dateipfad"
+        }
+      },
+      "deregister_broker_file": {
+        "title": "Registrierung einer Broker-Datei aufheben",
+        "description": "Wähle die Broker-Datei, deren Registrierung aufgehoben werden soll. Die Datei selbst wird nicht gelöscht – nur ihre Registrierung bei UIX wird entfernt.",
+        "data": {
+          "file_path": "Betroffene Datei"
+        }
+      },
+      "add_foundry": {
+        "title": "UI-Foundry hinzufügen",
+        "description": "Gib einen Namen und die Konfiguration für die neue UI-Foundry ein. Die Konfiguration muss eine Zuordnung sein und kann die Schlüssel „forge“, „element“ und „uix“ enthalten.",
+        "data": {
+          "name": "Name der Foundry",
+          "config": "Foundry-Konfiguration"
+        }
+      },
+      "edit_foundry": {
+        "title": "UI-Foundry bearbeiten",
+        "description": "Wähle die UI-Foundry, die du bearbeiten möchtest.",
+        "data": {
+          "name": "Zu bearbeitende Foundry"
+        }
+      },
+      "edit_foundry_config": {
+        "title": "UI-Foundry „{name}“ bearbeiten",
+        "description": "Aktualisiere die Konfiguration dieser UI-Foundry.",
+        "data": {
+          "config": "Foundry-Konfiguration"
+        }
+      },
+      "delete_foundry": {
+        "title": "UI-Foundry löschen",
+        "data": {
+          "name": "Zu löschende Foundry"
+        }
+      },
+      "register_foundry_file": {
+        "title": "Foundry-Datei registrieren",
+        "description": "Gib den Pfad zu einer YAML-Datei ein, die Foundries unter dem Schlüssel „uix_foundries“ auf oberster Ebene enthält. Der Pfad kann absolut oder relativ zum Konfigurationsverzeichnis von Home Assistant sein.",
+        "data": {
+          "file_path": "Dateipfad"
+        }
+      },
+      "deregister_foundry_file": {
+        "title": "Registrierung einer Foundry-Datei aufheben",
+        "description": "Wähle die Foundry-Datei, deren Registrierung aufgehoben werden soll. Die Datei selbst wird nicht gelöscht – nur ihre Registrierung bei UIX wird entfernt.",
+        "data": {
+          "file_path": "Betroffene Datei"
+        }
+      },
+      "add_custom_sidebar_panel": {
+        "title": "Eigenes Panel zur Seitenleiste hinzufügen",
+        "description": "Wähle Symbol und Titel für die Seitenleiste und gib dann einen Pfad in Home Assistant oder die URL einer Website ein.",
+        "data": {
+          "icon": "Symbol",
+          "open_in_new_tab": "In neuem Tab öffnen (nur Desktop)",
+          "require_admin": "Nur für Administratoren",
+          "title": "Titel",
+          "target": "Ziel"
+        },
+        "data_description": {
+          "open_in_new_tab": "Öffnet einen Pfad in Home Assistant in einem neuen Browser-Tab auf dem Desktop. In der Companion-App und bei URLs von Websites hat die Einstellung keine Wirkung."
+        }
+      },
+      "edit_custom_sidebar_panel": {
+        "title": "Eigenes Panel der Seitenleiste bearbeiten",
+        "description": "Wähle das eigene Panel, das du bearbeiten möchtest.",
+        "data": {
+          "panel_id": "Eigenes Panel der Seitenleiste"
+        }
+      },
+      "edit_custom_sidebar_panel_config": {
+        "title": "Eigenes Panel „{name}“ bearbeiten",
+        "description": "Aktualisiere dieses eigene Panel der Seitenleiste.",
+        "data": {
+          "icon": "Symbol",
+          "open_in_new_tab": "In neuem Tab öffnen (nur Desktop)",
+          "require_admin": "Nur für Administratoren",
+          "title": "Titel",
+          "target": "Ziel"
+        },
+        "data_description": {
+          "open_in_new_tab": "Öffnet einen Pfad in Home Assistant in einem neuen Browser-Tab auf dem Desktop. In der Companion-App und bei URLs von Websites hat die Einstellung keine Wirkung."
+        }
+      },
+      "delete_custom_sidebar_panel": {
+        "title": "Eigenes Panel der Seitenleiste löschen",
+        "data": {
+          "panel_id": "Eigenes Panel der Seitenleiste"
+        }
+      },
+      "lock_menu": {
+        "title": "Sichere UI-Sperren",
+        "description": "{locks_docs_link}\n\n**Eingerichtete sichere UI-Sperren:**\n{locks_list}",
+        "menu_options": {
+          "add_lock": "Sichere Sperre hinzufügen",
+          "edit_lock": "Sichere Sperre bearbeiten",
+          "delete_lock": "Sichere Sperre löschen"
+        }
+      },
+      "add_lock": {
+        "title": "Sichere UI-Sperre hinzufügen",
+        "description": "Gib eine eindeutige ID für die sichere Sperre und ihre Konfiguration ein.",
+        "data": {
+          "name": "ID der Sperre",
+          "config": "Konfiguration der Sperre"
+        }
+      },
+      "edit_lock": {
+        "title": "Sichere UI-Sperre bearbeiten",
+        "data": {
+          "name": "Zu bearbeitende Sperre"
+        }
+      },
+      "edit_lock_config": {
+        "title": "Sichere UI-Sperre „{name}“ bearbeiten",
+        "data": {
+          "config": "Konfiguration der Sperre"
+        }
+      },
+      "delete_lock": {
+        "title": "Sichere UI-Sperre löschen",
+        "data": {
+          "name": "Zu löschende Sperre"
+        }
+      },
+      "lock_file_menu": {
+        "title": "Dateien für sichere Sperren",
+        "description": "{locks_docs_link}\n\n**Registrierte Dateien für sichere Sperren:**\n{lock_files_list}",
+        "menu_options": {
+          "register_lock_file": "Datei für sichere Sperren registrieren",
+          "deregister_lock_file": "Registrierung einer Datei für sichere Sperren aufheben",
+          "reload_lock_files": "Dateien für sichere Sperren neu laden"
+        }
+      },
+      "register_lock_file": {
+        "title": "Datei für sichere Sperren registrieren",
+        "description": "Gib den Pfad zu einer vorhandenen YAML-Datei ein, die eine Zuordnung `uix_locks` auf oberster Ebene enthält. Pfade können absolut oder relativ zum Konfigurationsverzeichnis von Home Assistant sein.",
+        "data": {
+          "file_path": "Dateipfad"
+        }
+      },
+      "deregister_lock_file": {
+        "title": "Registrierung einer Datei für sichere Sperren aufheben",
+        "description": "Die Datei selbst wird nicht gelöscht.",
+        "data": {
+          "file_path": "Betroffene Datei"
+        }
+      }
+    },
+    "abort": {
+      "no_foundries": "Es sind noch keine UI-Foundries eingerichtet. Füge zuerst eine hinzu.",
+      "no_foundry_files": "Es sind noch keine Foundry-Dateien registriert. Registriere zuerst eine.",
+      "no_custom_sidebar_panels": "Es sind noch keine eigenen Panels eingerichtet. Füge zuerst eines hinzu.",
+      "no_broker_files": "Es sind noch keine Broker-Dateien registriert. Registriere zuerst eine.",
+      "no_locks": "Es sind noch keine sicheren UI-Sperren eingerichtet. Füge zuerst eine hinzu.",
+      "no_lock_files": "Es sind noch keine Dateien für sichere Sperren registriert. Registriere zuerst eine."
+    },
+    "error": {
+      "invalid_config": "Die Konfiguration muss eine YAML-Zuordnung sein.",
+      "invalid_broker_config": "Die Konfiguration muss ein Objekt mit einer Liste „uix_broker“ sein.",
+      "invalid_custom_sidebar_panel": "Gib Symbol und Titel ein und verwende als Ziel einen Pfad in Home Assistant oder eine vollständige URL mit http oder https.",
+      "file_already_added": "Dieser Dateipfad ist bereits registriert.",
+      "file_not_found": "Die Datei wurde nicht gefunden. Prüfe den Pfad und versuche es erneut.",
+      "file_parse_error": "Die Datei konnte nicht als YAML gelesen werden. Prüfe sie auf Syntaxfehler.",
+      "file_invalid_structure": "Die Datei muss eine YAML-Zuordnung sein.",
+      "file_missing_key": "Die Datei muss den Schlüssel „uix_foundries“ auf oberster Ebene enthalten.",
+      "file_invalid_foundries": "Der Schlüssel „uix_foundries“ muss eine YAML-Zuordnung von Foundry-Namen zu Konfigurationen sein.",
+      "broker_file_already_added": "Der Pfad dieser Broker-Datei ist bereits registriert.",
+      "broker_file_not_found": "Die Broker-Datei wurde nicht gefunden. Prüfe den Pfad und versuche es erneut.",
+      "broker_file_parse_error": "Die Broker-Datei konnte nicht als YAML gelesen werden. Prüfe sie auf Syntaxfehler.",
+      "broker_file_invalid_structure": "Die Broker-Datei muss eine YAML-Zuordnung sein.",
+      "broker_file_missing_key": "Die Broker-Datei muss den Schlüssel „uix_broker“ auf oberster Ebene enthalten.",
+      "broker_file_invalid_config": "Der Schlüssel „uix_broker“ muss eine YAML-Liste von Broker-Interaktionen sein.",
+      "invalid_lock_name": "Gib eine nicht leere ID ein, die nicht reserviert ist.",
+      "lock_already_exists": "Eine UI-Sperre mit dieser ID existiert bereits.",
+      "lock_file_already_added": "Diese Sperrdatei ist bereits registriert.",
+      "lock_file_not_found": "Die Sperrdatei wurde nicht gefunden.",
+      "lock_file_invalid": "Die Datei muss eine gültige Zuordnung uix_locks auf oberster Ebene enthalten.",
+      "lock_file_public": "Wähle eine Datei außerhalb von www, die nicht als Foundry- oder Broker-Datei registriert ist."
+    }
+  },
+  "issues": {
+    "yaml_secret_exposure": {
+      "title": "Geheimnisse aus der UIX-Konfiguration entfernen",
+      "description": "UIX hat einen Verweis mit !secret in der Foundry- oder Broker-Konfiguration blockiert, weil diese Konfiguration an verbundene Benutzer gesendet wird. Verschiebe private Sperrcodes in sichere Sperren und entferne andere Geheimnisse aus der Frontend-Konfiguration. Prüfe, ob die Werte bereits offengelegt wurden, und ändere gegebenenfalls vertrauliche Zugangsdaten. Hinweise zur Umstellung stehen in der Dokumentation."
+    }
+  }
+}
