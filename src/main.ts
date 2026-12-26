@@ -44,6 +44,7 @@ import "./patch/tools-yaml-config";
 import "./patch/ha-panel-calendar";
 import "./patch/ha-panel-todo";
 import "./patch/ha-panel-history";
+import "./patch/ha-panel-marketplace";
 import "./cards/mod-card";
 import "./cards/uix-forge-blank-card";
 import "./cards/uix-forge-blank-badge";

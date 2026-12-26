@@ -298,6 +298,7 @@ red-theme:
 - `uix-calendar`
 - `uix-todo`
 - `uix-history`
+- `uix-marketplace`
 - `uix-states-history-charts`
 - `uix-drawer`
 - `uix-view-background`
