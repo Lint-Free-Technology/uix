@@ -1,3 +1,10 @@
+## [10.1.0-beta.10](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.9...v10.1.0-beta.10) (2026-12-26)
+
+
+### ⭐ New Features
+
+* Apply uix to marketplace panel to allow theme styling ([#851](https://github.com/Lint-Free-Technology/uix/issues/851)) ([6a909c3](https://github.com/Lint-Free-Technology/uix/commit/6a909c3066dc4924ba01def3aeada6266794e7ca)), closes [#850](https://github.com/Lint-Free-Technology/uix/issues/850)
+
 ## [10.1.0-beta.9](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.8...v10.1.0-beta.9) (2026-12-23)
 
 
