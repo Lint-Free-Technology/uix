@@ -5,6 +5,7 @@ const IMAGE_FOR_ENTITY_CLEANUP_INTERVAL = 20000; // 20 seconds
 export const ImageMixin = (SuperClass) => {
   return class ImageMixinClass extends SuperClass {
     _imageForEntityCallbacks = new TwoKeyMap();
+    _mediaSourceImageCallbacks = new Map<HTMLElement, () => void>();
     _imageForEntityCleanupIntervalID: number | undefined;
 
     constructor() {
@@ -13,9 +14,18 @@ export const ImageMixin = (SuperClass) => {
         this._imageForEntityCleanup.bind(this),
         IMAGE_FOR_ENTITY_CLEANUP_INTERVAL
       );
+      window.addEventListener("uix-media-source-update", () => {
+        for (const [el, callback] of this._mediaSourceImageCallbacks) {
+          if (el.isConnected) callback();
+          else this._mediaSourceImageCallbacks.delete(el);
+        }
+      });
     }
 
     _imageForEntityCleanup() {
+      for (const el of this._mediaSourceImageCallbacks.keys()) {
+        if (!el.isConnected) this._mediaSourceImageCallbacks.delete(el);
+      }
       // Remove all event listeners disconnected elements have registered for
       for (const [imageVar, elCallbacks] of this._imageForEntityCallbacks.get()) {
         for (const [el, callbacks] of elCallbacks) {
@@ -28,6 +38,14 @@ export const ImageMixin = (SuperClass) => {
         }
       }
     }
+
+    _registerMediaSourceImageCallback = (el: HTMLElement, callback: () => void) => {
+      if (el.isConnected) this._mediaSourceImageCallbacks.set(el, callback);
+    };
+
+    _unregisterMediaSourceImageCallback = (el: HTMLElement) => {
+      this._mediaSourceImageCallbacks.delete(el);
+    };
 
     _imageForEntityDispatcher = (imageVar: string) => {
       // Go through all elements that have registered for this event and call their callbacks

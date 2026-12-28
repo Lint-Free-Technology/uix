@@ -58,13 +58,31 @@ getComputedStyle(ha-drawer).
 @patch_element("ha-drawer")
 class HaDrawerPatch extends ModdedElement {
   _uixBgController?: AbortController;
+  _uixBgLifecycle?: { hostConnected: () => void; hostDisconnected: () => void };
   _uixBgRetries = 0;
 
   updated(_orig, ...args) {
     _orig?.(...args);
     apply_uix(this, "drawer", undefined, {}, true);
 
-    // Set up the background-entity lifecycle once per ha-drawer element instance.
+    // Custom-element lifecycle callbacks cannot be patched after registration.
+    // A Lit controller receives the original element's connection lifecycle.
+    if (!this._uixBgLifecycle) {
+      this._uixBgLifecycle = {
+        hostConnected: () => this._startBackgroundLifecycle(),
+        hostDisconnected: () => {
+          this._uixBgController?.abort();
+          this._uixBgController = undefined;
+          cleanupViewBackground(this);
+        },
+      };
+      this.addController(this._uixBgLifecycle);
+    }
+    this._startBackgroundLifecycle();
+  }
+
+  private _startBackgroundLifecycle() {
+    if (!this.isConnected) return;
     if (this._uixBgController) return;
 
     this._uixBgController = new AbortController();
@@ -88,6 +106,7 @@ class HaDrawerPatch extends ModdedElement {
     if (!signal || signal.aborted) return;
     const drawerUixNode = this._uix?.find((u) => u.type === "drawer");
     if (drawerUixNode) {
+      window.addEventListener("uix-media-source-update", () => void manageViewBackground(this), { signal });
       drawerUixNode.addEventListener(
         "uix-styles-update",
         () =>
@@ -115,16 +134,12 @@ class HaDrawerPatch extends ModdedElement {
     if (this._uixBgRetries < 5) {
       this._uixBgRetries++;
       window.setTimeout(
-        () => this._setupStylesUpdateListener(),
+        () => {
+          if (this._uixBgController?.signal === signal) this._setupStylesUpdateListener();
+        },
         250 * this._uixBgRetries
       );
     }
   }
 
-  disconnectedCallback(_orig?: () => void) {
-    _orig?.();
-    this._uixBgController?.abort();
-    this._uixBgController = undefined;
-    cleanupViewBackground(this);
-  }
 }

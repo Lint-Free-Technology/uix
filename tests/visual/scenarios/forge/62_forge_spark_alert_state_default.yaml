@@ -1,0 +1,52 @@
+id: forge_spark_alert_state_default
+description: "Alert spark entity state matching: default"
+view_path: forge-spark-alert-state-default
+
+setup:
+  - type: ha_service
+    domain: input_boolean
+    service: turn_off
+    data:
+      entity_id: input_boolean.test_boolean
+
+card:
+  type: custom:uix-forge
+  forge:
+    mold: card
+    sparks:
+      - type: alert
+        entity: input_boolean.test_boolean
+        alert_color: red
+        clear_color: green
+        pulse: true
+
+interactions:
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert:not(.pulse)[style*=--green-color]"
+  - type: ha_service
+    domain: input_boolean
+    service: turn_on
+    data:
+      entity_id: input_boolean.test_boolean
+    settle_ms: 500
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert.pulse[style*=--red-color]"
+  - type: ha_service
+    domain: input_boolean
+    service: turn_off
+    data:
+      entity_id: input_boolean.test_boolean
+    settle_ms: 500
+
+assertions:
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: "ha-card.alert:not(.pulse)[style*=--green-color]"

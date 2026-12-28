@@ -7,6 +7,7 @@ import { UixForgeSparkDomEvents } from "./uix-spark-event";
 import { UixForgeSparkTooltip } from "./uix-spark-tooltip";
 import { UixForgeSparkAttribute } from "./uix-spark-attribute";
 import { UixForgeSparkTileIcon } from "./uix-spark-tile-icon";
+import { UixForgeSparkAlert } from "./uix-spark-alert";
 import { UixForgeSparkStateBadge } from "./uix-spark-state-badge";
 import { UixForgeSparkGrid } from "./uix-spark-grid";
 import { UixForgeSparkSearch } from "./uix-spark-search";
@@ -33,6 +34,7 @@ export const UIX_FORGE_SPARK_CLASSES: Record<string, any> = {
     "attribute": UixForgeSparkAttribute,
     "tile-icon": UixForgeSparkTileIcon,
     "state-badge": UixForgeSparkStateBadge,
+    "alert": UixForgeSparkAlert,
     "grid": UixForgeSparkGrid,
     "search": UixForgeSparkSearch,
     "button": UixForgeSparkButton,
