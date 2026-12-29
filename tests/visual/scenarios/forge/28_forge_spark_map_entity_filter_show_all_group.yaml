@@ -72,6 +72,9 @@ assertions:
       - ha-map
     selector: "ha-dropdown-item[data-group-trigger=\"zones\"]"
 
-  - type: snapshot
-    name: "31_forge_spark_map_entity_filter_show_all_group"
-    threshold: 0.05
+  # Map tiles and demo entities vary between runs; check the filter state directly.
+  - type: element_present
+    root:
+      - hui-map-card
+      - ha-map
+    selector: 'ha-dropdown-item[data-show-all-toggle][checked]'

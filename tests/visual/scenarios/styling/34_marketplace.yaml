@@ -19,6 +19,7 @@ interactions:
     selector: "hui-button-card"
     target: "ha-card"
     settle_ms: 500
+  - type: accept_marketplace_warning
 
 assertions:
   - type: css_variable

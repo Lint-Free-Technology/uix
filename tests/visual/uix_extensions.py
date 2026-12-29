@@ -1,7 +1,7 @@
 """UIX-specific extensions for the ha-tests scenario runner.
 
 Importing this module registers the UIX interaction types
-(``add_foundry``, ``delete_foundry``, ``assert_path``, ``playwright_click``, ``entity_registry_labels``, ``add_foundry_file``,
+(``add_foundry``, ``delete_foundry``, ``assert_path``, ``playwright_click``, ``accept_marketplace_warning``, ``entity_registry_labels``, ``add_foundry_file``,
 ``remove_foundry_file``, ``reload_foundry_files``, ``add_broker_file``,
 ``remove_broker_file``, ``reload_broker_files``, ``set_theme_file``) with
 :mod:`scenario_runner` so they can be used in scenario YAML files.
@@ -39,6 +39,9 @@ assert_path
 
 playwright_click
     Click an open-shadow-DOM selector using Playwright actionability checks. Set `occurrence` when a responsive layout renders multiple matching targets.
+
+accept_marketplace_warning
+    Accept the Home Assistant Marketplace warning when it is displayed.
 
 add_foundry_file
     Register a YAML foundry file with UIX via ``uix/add_foundry_file``.
@@ -190,6 +193,19 @@ def _playwright_click(page: "Page | None", interaction: dict[str, Any], ha: Any 
     if page is None:
         raise ValueError("playwright_click requires the browser page")
     page.locator(interaction["selector"]).nth(interaction.get("occurrence", 0)).click(no_wait_after=True, timeout=interaction.get("timeout_ms", 5000))
+    page.wait_for_timeout(interaction.get("settle_ms", 500))
+
+
+def _accept_marketplace_warning(page: "Page | None", interaction: dict[str, Any], ha: Any = None) -> None:
+    """Accept the warning in a fresh browser context, if shown."""
+    if page is None:
+        raise ValueError("accept_marketplace_warning requires the browser page")
+    page.locator("ha-marketplace-router").wait_for(state="attached")
+    warning = page.locator("ha-marketplace-warning ha-dialog[open]")
+    if warning.count():
+        warning.locator("ha-checkbox").click()
+        warning.locator('ha-button[slot="primaryAction"]').click()
+        warning.wait_for(state="detached")
     page.wait_for_timeout(interaction.get("settle_ms", 500))
 
 
@@ -682,6 +698,7 @@ register_interaction_type("add_foundry", _add_foundry)
 register_interaction_type("delete_foundry", _delete_foundry)
 register_interaction_type("assert_path", _assert_path)
 register_interaction_type("playwright_click", _playwright_click)
+register_interaction_type("accept_marketplace_warning", _accept_marketplace_warning)
 register_interaction_type("entity_registry_labels", _set_entity_registry_labels)
 register_interaction_type("add_foundry_file", _add_foundry_file)
 register_interaction_type("remove_foundry_file", _remove_foundry_file)
