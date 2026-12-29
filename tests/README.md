@@ -143,6 +143,7 @@ end of the session — it keeps running until you press Ctrl-C in Terminal 1.
 tests/
 ├── conftest.py                       # Session-scoped HA container + Lovelace dashboard fixtures
 ├── smoke/                            # Startup and compatibility smoke suite
+│   └── test_uix_styling.py           # HA startup, UIX integration, and browser checks
 ├── feature/                          # Feature and regression suite
 ├── test_doc_audit.py                 # Doc-image audit — checks all PNG/GIF refs are tracked
 ├── doc-image-audit-exclusions.txt    # Paths excluded from the audit (hand-crafted images)
@@ -156,7 +157,6 @@ tests/
     ├── snapshots/           # Baseline PNG snapshots (committed; compared by assert_snapshot)
     ├── test_scenarios.py    # Parametrised test — one test per YAML file
     ├── test_doc_images.py   # Parametrised test — generates/verifies documentation images
-    ├── test_uix_styling.py  # Smoke tests (HA boots, UIX integration visible, no JS errors)
     └── scenarios/
         ├── styling/         # Card CSS, template, macro, and theme scenarios
         └── forge/           # UIX-Forge scenarios
