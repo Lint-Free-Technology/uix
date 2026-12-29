@@ -208,3 +208,10 @@ jobs:
           label-template: ${{ steps.recovery.outputs.prerelease == 'true' && 'released on @dev' || 'released' }}
           comment-template: |
             Release {release_link} addresses this.
+
+      - name: Notify beta recipients of the stable release
+        if: ${{ !inputs.dry_run && ((steps.version.outputs.new_version != '' && steps.version.outputs.prerelease != 'true') || (inputs.recover_release && steps.recovery.outputs.prerelease != 'true')) }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.recover_release && steps.recovery.outputs.tag || steps.version.outputs.new_tag }}
+        run: node scripts/notify-stable-release.mjs
