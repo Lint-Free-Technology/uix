@@ -1,0 +1,28 @@
+id: marketplace_styling
+description: "Marketplace panel styling"
+
+theme: uix-test-marketplace
+
+view_path: view-marketplace-link
+
+card:
+  show_name: true
+  show_icon: true
+  type: button
+  name: Marketplace
+  tap_action:
+    action: navigate
+    navigation_path: /marketplace
+
+interactions:
+  - type: click
+    selector: "hui-button-card"
+    target: "ha-card"
+    settle_ms: 500
+
+assertions:
+  - type: css_variable
+    root: "hass-tabs-subpage"
+    selector: "div.toolbar"
+    property: "background-color"
+    expected: "rgb(255, 0, 0)"

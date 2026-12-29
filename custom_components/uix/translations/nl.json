@@ -22,7 +22,9 @@
                     "broker_file_menu": "Broker-bestanden beheren",
                     "custom_sidebar_panel_menu": "Aangepaste zijbalkpanelen beheren",
                     "performance_settings": "Prestatie‑instellingen",
-                    "experimental_settings": "Experimentele instellingen"
+                    "experimental_settings": "Experimentele instellingen",
+                    "lock_menu": "Beveiligde UI-vergrendelingen beheren",
+                    "lock_file_menu": "Bestanden met beveiligde vergrendelingen beheren"
                 }
             },
             "foundry_menu": {
@@ -192,13 +194,73 @@
                 "data": {
                     "panel_id": "Aangepast zijbalkpaneel"
                 }
+            },
+            "lock_menu": {
+                "title": "Beveiligde UI-vergrendelingen",
+                "description": "{locks_docs_link}\n\n**Ingestelde beveiligde UI-vergrendelingen:**\n{locks_list}",
+                "menu_options": {
+                    "add_lock": "Beveiligde vergrendeling toevoegen",
+                    "edit_lock": "Beveiligde vergrendeling bewerken",
+                    "delete_lock": "Beveiligde vergrendeling verwijderen"
+                }
+            },
+            "add_lock": {
+                "title": "Beveiligde UI-vergrendeling toevoegen",
+                "description": "Voer een unieke ID voor de beveiligde vergrendeling en de configuratie ervan in.",
+                "data": {
+                    "name": "Vergrendelings-ID",
+                    "config": "Configuratie van de vergrendeling"
+                }
+            },
+            "edit_lock": {
+                "title": "Beveiligde UI-vergrendeling bewerken",
+                "data": {
+                    "name": "Te bewerken vergrendeling"
+                }
+            },
+            "edit_lock_config": {
+                "title": "Beveiligde UI-vergrendeling \"{name}\" bewerken",
+                "data": {
+                    "config": "Configuratie van de vergrendeling"
+                }
+            },
+            "delete_lock": {
+                "title": "Beveiligde UI-vergrendeling verwijderen",
+                "data": {
+                    "name": "Te verwijderen vergrendeling"
+                }
+            },
+            "lock_file_menu": {
+                "title": "Bestanden met beveiligde vergrendelingen",
+                "description": "{locks_docs_link}\n\n**Geregistreerde bestanden met beveiligde vergrendelingen:**\n{lock_files_list}",
+                "menu_options": {
+                    "register_lock_file": "Bestand met beveiligde vergrendelingen registreren",
+                    "deregister_lock_file": "Bestand met beveiligde vergrendelingen deregistreren",
+                    "reload_lock_files": "Bestanden met beveiligde vergrendelingen herladen"
+                }
+            },
+            "register_lock_file": {
+                "title": "Bestand met beveiligde vergrendelingen registreren",
+                "description": "Voer het pad in naar een bestaand YAML-bestand met een `uix_locks`-mapping op het hoogste niveau. Paden mogen absoluut zijn of relatief ten opzichte van de configuratiemap van Home Assistant.",
+                "data": {
+                    "file_path": "Bestandspad"
+                }
+            },
+            "deregister_lock_file": {
+                "title": "Bestand met beveiligde vergrendelingen deregistreren",
+                "description": "Het bestand zelf wordt niet verwijderd.",
+                "data": {
+                    "file_path": "Te deregistreren bestand"
+                }
             }
         },
         "abort": {
             "no_foundries": "Er zijn nog geen UI‑foundries geconfigureerd. Voeg er eerst één toe.",
             "no_foundry_files": "Er zijn nog geen foundry‑bestanden geregistreerd. Registreer er eerst één.",
             "no_custom_sidebar_panels": "Er zijn nog geen aangepaste zijbalkpanelen geconfigureerd. Voeg er eerst één toe.",
-            "no_broker_files": "Er zijn nog geen Broker-bestanden geregistreerd. Registreer er eerst één."
+            "no_broker_files": "Er zijn nog geen Broker-bestanden geregistreerd. Registreer er eerst één.",
+            "no_locks": "Er zijn nog geen beveiligde UI-vergrendelingen ingesteld. Voeg er eerst één toe.",
+            "no_lock_files": "Er zijn nog geen bestanden met beveiligde vergrendelingen geregistreerd. Registreer er eerst één."
         },
         "error": {
             "invalid_config": "De configuratie moet een YAML‑mapping zijn.",
@@ -215,7 +277,19 @@
             "broker_file_parse_error": "Het Broker-bestand kon niet als YAML worden geparseerd. Controleer het bestand op syntaxfouten.",
             "broker_file_invalid_structure": "Het Broker-bestand moet een YAML-mapping zijn.",
             "broker_file_missing_key": "Het Broker-bestand moet een top-level-sleutel 'uix_broker' hebben.",
-            "broker_file_invalid_config": "De sleutel 'uix_broker' moet een YAML-lijst met Broker-interacties zijn."
+            "broker_file_invalid_config": "De sleutel 'uix_broker' moet een YAML-lijst met Broker-interacties zijn.",
+            "invalid_lock_name": "Voer een vergrendelings-ID in die niet leeg en niet gereserveerd is.",
+            "lock_already_exists": "Er bestaat al een UI-vergrendeling met deze ID.",
+            "lock_file_already_added": "Dit vergrendelingsbestand is al geregistreerd.",
+            "lock_file_not_found": "Het vergrendelingsbestand is niet gevonden.",
+            "lock_file_invalid": "Het bestand moet een geldige uix_locks-mapping op het hoogste niveau bevatten.",
+            "lock_file_public": "Kies een bestand buiten www dat niet als Foundry- of Broker-bestand is geregistreerd."
+        }
+    },
+    "issues": {
+        "yaml_secret_exposure": {
+            "title": "Verwijder secrets uit de UIX-configuratie",
+            "description": "UIX heeft een !secret-verwijzing in de Foundry- of Broker-configuratie geblokkeerd, omdat deze configuratie naar verbonden gebruikers wordt gestuurd. Verplaats privé-vergrendelingscodes naar beveiligde vergrendelingen en verwijder andere secrets uit de frontendconfiguratie. Ga na of de waarden mogelijk al zijn blootgesteld en overweeg gevoelige inloggegevens te wijzigen. Zie de documentatie voor hulp bij het overzetten."
         }
     }
 }

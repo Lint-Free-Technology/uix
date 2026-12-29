@@ -77,6 +77,10 @@ If modifying:
 
 npm run build
 
+### Known browser compatibility finding
+
+As of December 2026, the `parse-duration` dependency uses ES2018 Unicode property escapes (`\p{L}`) in the main and frame bundles despite the ES2017 build target. The bundled code constructs these expressions at module evaluation, so browsers without this feature cannot load the affected bundle even if it parses as ES2017. Home Assistant 2026.11's documented minimum browsers support this syntax, but older Home Assistant installations and WebViews may not. This is an existing compatibility limitation, not evidence that older browsers are supported or that a dependency/build change is safe. Recheck it when changing `parse-duration`, browser support, or the build pipeline; preserve Unicode duration parsing if replacing the expression.
+
 ## Testing
 
 Only test if instructed to. Otherwise submit work only.

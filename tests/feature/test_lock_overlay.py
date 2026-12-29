@@ -48,6 +48,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   touchLock.observeBorderCoverage = () => {};
   assert.equal(touchLock.attach(target), overlay);
   assert.equal(overlayStyles['touch-action'], undefined, 'the overlay must not block browser touch scrolling');
+  assert.equal(overlayStyles['z-index'], 'var(--uix-lock-z-index, 3)', 'the default overlay layer must stay below the dashboard header');
 
   const lock = new mod.exports.UixLockOverlay({ id: 'test', getUser: () => ({ is_admin: true }) });
   lock.configure({ locks: [{ code: '1234', confirmation: 'before' }] });

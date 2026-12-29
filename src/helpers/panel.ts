@@ -17,7 +17,9 @@ function _panelStateKey(panelState: any): string {
 
 async function _getPanel(document) {
   let _panel = await _getPanel(document);
-  while (_panel === null) {
+  // The resolver can temporarily contain a loading screen instead of a panel.
+  // Wait for it to be replaced before capturing template variables.
+  while (_panel === null || _panel?.localName === "hass-loading-screen") {
     await new Promise((resolve) => setTimeout(resolve, 100));
     _panel = await _getPanel(document);
   }
