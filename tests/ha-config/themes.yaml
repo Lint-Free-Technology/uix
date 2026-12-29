@@ -475,3 +475,11 @@ uix-test-media-source:
     :host {
       --uix-view-background-image: var(--uix-media-source-portrait);
     }
+
+uix-test-marketplace:
+  uix-theme: uix-test-marketplace
+  uix-marketplace-yaml: |
+    "ha-marketplace-dashboard $$ hass-tabs-subpage $": |
+      div.toolbar {
+        background: red;
+      }

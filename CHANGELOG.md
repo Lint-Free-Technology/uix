@@ -1,87 +1,34 @@
-## [10.1.0-beta.9](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.8...v10.1.0-beta.9) (2026-12-23)
-
-
-### 🐞 Bug Fixes
-
-* keep lock overlay below dashboard header updating lock overlay z-index defauklt to 3 from 10 ([#847](https://github.com/Lint-Free-Technology/uix/issues/847)) ([cd57527](https://github.com/Lint-Free-Technology/uix/commit/cd575278a135f228e2974b498233967023137d17)), closes [#846](https://github.com/Lint-Free-Technology/uix/issues/846)
-
-## [10.1.0-beta.8](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.7...v10.1.0-beta.8) (2026-12-23)
-
-
-### 🐞 Bug Fixes
-
-* **deps:** override parse5 to 8.1.1 ([#844](https://github.com/Lint-Free-Technology/uix/issues/844)) ([af94b47](https://github.com/Lint-Free-Technology/uix/commit/af94b47feec30f0188992866e617c5a8eb0bacf5))
-
-### ⚙️ Miscellaneous
-
-* migrate frontend bundles to Rolldown ([#834](https://github.com/Lint-Free-Technology/uix/issues/834)) ([6c2536b](https://github.com/Lint-Free-Technology/uix/commit/6c2536b9bdacfe07cca73180cc3aca7ebd53c6dc))
-
-## [10.1.0-beta.7](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.6...v10.1.0-beta.7) (2026-12-22)
-
-
-### 🐞 Bug Fixes
-
-* allow touch scrolling over lock overlays ([#841](https://github.com/Lint-Free-Technology/uix/issues/841)) ([2d44ccf](https://github.com/Lint-Free-Technology/uix/commit/2d44ccffc54e4b3a1bfcf579c841de092e976146)), closes [#838](https://github.com/Lint-Free-Technology/uix/issues/838)
-
-## [10.1.0-beta.6](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.5...v10.1.0-beta.6) (2026-12-22)
-
-
-### 🐞 Bug Fixes
-
-* **forge:** support registry loading without Object.fromEntries which may be missing from early supports es2017 browsers ([#833](https://github.com/Lint-Free-Technology/uix/issues/833)) ([420db02](https://github.com/Lint-Free-Technology/uix/commit/420db028fa2ffb92e4d6ce5b50eb5f31c1b1b5d7))
-* preserve first history chart spacing ([#840](https://github.com/Lint-Free-Technology/uix/issues/840)) ([d226d4f](https://github.com/Lint-Free-Technology/uix/commit/d226d4f253bbebc49f8c83cd50a2dea4b3c3f0bf)), closes [#839](https://github.com/Lint-Free-Technology/uix/issues/839)
-
-## [10.1.0-beta.5](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.4...v10.1.0-beta.5) (2026-12-22)
-
-
-### 🐞 Bug Fixes
-
-* panel template context on hard load ([#832](https://github.com/Lint-Free-Technology/uix/issues/832)) ([bb2e1c0](https://github.com/Lint-Free-Technology/uix/commit/bb2e1c06d6cf7584f4fffe4cdfbdf4ee1174d283))
-
-## [10.1.0-beta.4](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.3...v10.1.0-beta.4) (2026-12-21)
-
-
-### 🐞 Bug Fixes
-
-* Broker and Forge strategy templates for non-admin users ([#828](https://github.com/Lint-Free-Technology/uix/issues/828)) ([08e58fe](https://github.com/Lint-Free-Technology/uix/commit/08e58fe390fb851317b70a90a9324ddc77571ceb))
-
-## [10.1.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.2...v10.1.0-beta.3) (2026-12-21)
-
-
-### 🐞 Bug Fixes
-
-* **tooltip:** support Web Awesome tooltip__popup part ([#810](https://github.com/Lint-Free-Technology/uix/issues/810)) ([#819](https://github.com/Lint-Free-Technology/uix/issues/819)) ([944ba07](https://github.com/Lint-Free-Technology/uix/commit/944ba071d38972bda35591aa2345aa54b929c7d9))
-* lock confirmation templates for non-admin users silently fails ([#827](https://github.com/Lint-Free-Technology/uix/issues/827)) ([923e897](https://github.com/Lint-Free-Technology/uix/commit/923e897cad242be9d1500e4e6c157d3315e82c12)), closes [#826](https://github.com/Lint-Free-Technology/uix/issues/826)
-
-## [10.1.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.1...v10.1.0-beta.2) (2026-12-19)
-
-
-### ⭐ New Features
-
-* Allow theme macros and uix.debug in media-source templates ([#815](https://github.com/Lint-Free-Technology/uix/issues/815)) ([9153bd7](https://github.com/Lint-Free-Technology/uix/commit/9153bd7a38e1b7b4004512a49448f18210ad25ee))
-
-### 🐞 Bug Fixes
-
-* Retry shared template subscriptions on failure ([#816](https://github.com/Lint-Free-Technology/uix/issues/816)) ([dcf90fc](https://github.com/Lint-Free-Technology/uix/commit/dcf90fc342632ac19f14e44d6acc6f8450f13af4))
-
-## [10.1.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0-beta.0...v10.1.0-beta.1) (2026-12-17)
-
-
-### ⭐ New Features
-
-* Theme based media-source resolution and signing providing a usable CSS var for resolved media-source. Templates supported. Lifecycle updates pushed to UIX view background and image for entities allowing media-source CSS vars to be used in those UIX styling options. ([#804](https://github.com/Lint-Free-Technology/uix/issues/804)) ([92154b2](https://github.com/Lint-Free-Technology/uix/commit/92154b20c3d3f448de9e26deff404698f1fcb5ee))
-
-## [10.1.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0-beta.0) (2026-12-15)
+## [10.1.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0) (2026-12-29)
 
 
 ### ⭐ New Features
 
 * relative_time format context ([#786](https://github.com/Lint-Free-Technology/uix/issues/786)) ([a28b57d](https://github.com/Lint-Free-Technology/uix/commit/a28b57db746907d1a66acb0b5e6b3acd63f407ad))
 * **forge:** Alert spark for extensible alert cards and badges with configurable alert state(s), color, name and icon. Alert `active` template also supported. ([#787](https://github.com/Lint-Free-Technology/uix/issues/787)) ([335a7cd](https://github.com/Lint-Free-Technology/uix/commit/335a7cda7ac877487cb518bb0c1121797d815e1f)), closes [#776](https://github.com/Lint-Free-Technology/uix/issues/776)
+* Allow theme macros and uix.debug in media-source templates ([#815](https://github.com/Lint-Free-Technology/uix/issues/815)) ([9153bd7](https://github.com/Lint-Free-Technology/uix/commit/9153bd7a38e1b7b4004512a49448f18210ad25ee))
+* Apply uix to marketplace panel to allow theme styling ([#851](https://github.com/Lint-Free-Technology/uix/issues/851)) ([6a909c3](https://github.com/Lint-Free-Technology/uix/commit/6a909c3066dc4924ba01def3aeada6266794e7ca)), closes [#850](https://github.com/Lint-Free-Technology/uix/issues/850)
+* Theme based media-source resolution and signing providing a usable CSS var for resolved media-source. Templates supported. Lifecycle updates pushed to UIX view background and image for entities allowing media-source CSS vars to be used in those UIX styling options. ([#804](https://github.com/Lint-Free-Technology/uix/issues/804)) ([92154b2](https://github.com/Lint-Free-Technology/uix/commit/92154b20c3d3f448de9e26deff404698f1fcb5ee))
+
+### 🐞 Bug Fixes
+
+* Retry shared template subscriptions on failure ([#816](https://github.com/Lint-Free-Technology/uix/issues/816)) ([dcf90fc](https://github.com/Lint-Free-Technology/uix/commit/dcf90fc342632ac19f14e44d6acc6f8450f13af4))
+* **tooltip:** support Web Awesome tooltip__popup part ([#810](https://github.com/Lint-Free-Technology/uix/issues/810)) ([#819](https://github.com/Lint-Free-Technology/uix/issues/819)) ([944ba07](https://github.com/Lint-Free-Technology/uix/commit/944ba071d38972bda35591aa2345aa54b929c7d9))
+* allow touch scrolling over lock overlays ([#841](https://github.com/Lint-Free-Technology/uix/issues/841)) ([2d44ccf](https://github.com/Lint-Free-Technology/uix/commit/2d44ccffc54e4b3a1bfcf579c841de092e976146)), closes [#838](https://github.com/Lint-Free-Technology/uix/issues/838)
+* Broker and Forge strategy templates for non-admin users ([#828](https://github.com/Lint-Free-Technology/uix/issues/828)) ([08e58fe](https://github.com/Lint-Free-Technology/uix/commit/08e58fe390fb851317b70a90a9324ddc77571ceb))
+* keep lock overlay below dashboard header updating lock overlay z-index defauklt to 3 from 10 ([#847](https://github.com/Lint-Free-Technology/uix/issues/847)) ([cd57527](https://github.com/Lint-Free-Technology/uix/commit/cd575278a135f228e2974b498233967023137d17)), closes [#846](https://github.com/Lint-Free-Technology/uix/issues/846)
+* lock confirmation templates for non-admin users silently fails ([#827](https://github.com/Lint-Free-Technology/uix/issues/827)) ([923e897](https://github.com/Lint-Free-Technology/uix/commit/923e897cad242be9d1500e4e6c157d3315e82c12)), closes [#826](https://github.com/Lint-Free-Technology/uix/issues/826)
+* panel template context on hard load ([#832](https://github.com/Lint-Free-Technology/uix/issues/832)) ([bb2e1c0](https://github.com/Lint-Free-Technology/uix/commit/bb2e1c06d6cf7584f4fffe4cdfbdf4ee1174d283))
+* **deps:** override parse5 to 8.1.1 ([#844](https://github.com/Lint-Free-Technology/uix/issues/844)) ([af94b47](https://github.com/Lint-Free-Technology/uix/commit/af94b47feec30f0188992866e617c5a8eb0bacf5))
+* **forge:** support registry loading without Object.fromEntries which may be missing from early supports es2017 browsers ([#833](https://github.com/Lint-Free-Technology/uix/issues/833)) ([420db02](https://github.com/Lint-Free-Technology/uix/commit/420db028fa2ffb92e4d6ce5b50eb5f31c1b1b5d7))
+* preserve first history chart spacing ([#840](https://github.com/Lint-Free-Technology/uix/issues/840)) ([d226d4f](https://github.com/Lint-Free-Technology/uix/commit/d226d4f253bbebc49f8c83cd50a2dea4b3c3f0bf)), closes [#839](https://github.com/Lint-Free-Technology/uix/issues/839)
 
 ### 📔 Documentation
 
 * add security policy ([a4e5990](https://github.com/Lint-Free-Technology/uix/commit/a4e59904a26622a424fa37c27d5197dc11a174a5))
+
+### ⚙️ Miscellaneous
+
+* migrate frontend bundles to Rolldown ([#834](https://github.com/Lint-Free-Technology/uix/issues/834)) ([6c2536b](https://github.com/Lint-Free-Technology/uix/commit/6c2536b9bdacfe07cca73180cc3aca7ebd53c6dc))
 
 ## [10.0.0](https://github.com/Lint-Free-Technology/uix/compare/v9.2.1...v10.0.0) (2026-12-15)
 

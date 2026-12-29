@@ -175,7 +175,7 @@ jobs:
       - name: Create GitHub release
         id: github_release
         if: ${{ !inputs.dry_run && steps.version.outputs.new_version != '' }}
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ steps.version.outputs.new_tag }}
           target_commitish: ${{ steps.release_commit.outputs.sha }}
@@ -185,7 +185,7 @@ jobs:
 
       - name: Recover GitHub release
         if: ${{ !inputs.dry_run && inputs.recover_release }}
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ steps.recovery.outputs.tag }}
           target_commitish: ${{ github.sha }}
@@ -210,3 +210,10 @@ jobs:
           label-template: ${{ steps.recovery.outputs.prerelease == 'true' && 'released on @dev' || 'released' }}
           comment-template: |
             Release {release_link} addresses this.
+
+      - name: Notify beta recipients of the stable release
+        if: ${{ !inputs.dry_run && ((steps.version.outputs.new_version != '' && steps.version.outputs.prerelease != 'true') || (inputs.recover_release && steps.recovery.outputs.prerelease != 'true')) }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.recover_release && steps.recovery.outputs.tag || steps.version.outputs.new_tag }}
+        run: node scripts/notify-stable-release.mjs
