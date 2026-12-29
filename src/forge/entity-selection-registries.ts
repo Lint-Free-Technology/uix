@@ -41,9 +41,15 @@ class SelectionRegistry {
     try {
       const entries: any[] = await this.connection.sendMessagePromise({ type: `config/${this.kind}_registry/list` });
       // Keep only the fields missing from the standard frontend registries.
-      next = this.kind === "entity"
-        ? Object.fromEntries(entries.map(({ entity_id, config_entry_id, hidden_by }) => [entity_id, { config_entry_id, hidden_by }]))
-        : Object.fromEntries(entries.map(({ label_id, name }) => [label_id, { name }]));
+      next = {};
+      for (const entry of entries) {
+        const key = this.kind === "entity" ? entry.entity_id : entry.label_id;
+        const value = this.kind === "entity"
+          ? { config_entry_id: entry.config_entry_id, hidden_by: entry.hidden_by }
+          : { name: entry.name };
+        // Define a data property even for keys such as "__proto__".
+        Object.defineProperty(next, key, { value, configurable: true, enumerable: true, writable: true });
+      }
     } catch (error) {
       console.warn(`UIX Forge: Unable to load the ${this.kind} registry:`, error);
       return;

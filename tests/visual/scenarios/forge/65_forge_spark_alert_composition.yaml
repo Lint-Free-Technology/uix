@@ -1,0 +1,63 @@
+id: forge_spark_alert_composition
+description: "Alert and default-target Button sparks remain visible on blank cards and badges"
+view_path: forge-spark-alert-composition
+
+dashboard:
+  views:
+    - path: forge-spark-alert-composition
+      type: sections
+      title: Alert spark composition
+      badges:
+        - type: custom:uix-forge
+          forge:
+            mold: badge
+            sparks:
+              - type: alert
+                active: true
+                name: Badge alert
+                alert_color: orange
+              - type: button
+                label: Badge button
+      sections:
+        - type: grid
+          cards:
+            - type: custom:uix-forge
+              forge:
+                mold: card
+                sparks:
+                  - type: alert
+                    active: true
+                    name: Card alert
+                    alert_color: red
+                  - type: button
+                    label: Card button
+
+assertions:
+  - type: element_present
+    root:
+      - uix-forge-blank-card
+      - uix-forge-alert
+    selector: ha-card.alert
+  - type: css_property_not_equals
+    root: uix-forge-blank-card
+    selector: ha-card
+    property: display
+    unexpected: none
+  - type: text_equals
+    root: uix-forge-blank-card
+    selector: "[data-uix-forge-button-id] ha-button"
+    expected: Card button
+  - type: element_present
+    root:
+      - uix-forge-blank-badge
+      - uix-forge-alert
+    selector: ha-badge.alert
+  - type: css_property_not_equals
+    root: uix-forge-blank-badge
+    selector: ha-badge
+    property: display
+    unexpected: none
+  - type: text_equals
+    root: uix-forge-blank-badge
+    selector: "[data-uix-forge-button-id] ha-button"
+    expected: Badge button

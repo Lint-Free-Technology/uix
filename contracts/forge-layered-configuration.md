@@ -38,7 +38,7 @@ Forge composes the evaluated active overlay over the base.
 - Mappings merge recursively.
 - Scalars, arrays, and `null` replace the base value at their path.
 - An empty array is a deliberate replacement.
-- A Forge template result that is an object or array is an opaque replacement at its target path. Structural results are supplied as JSON, for example with `| tojson`.
+- A Forge template result that is an object or array is an opaque replacement at its target path. Structural results are supplied as JSON, for example with `| tojson`. In strategy molds, Home Assistant's native object and array template results are also structural replacements.
 - `element_disabled_paths` contains non-empty lists of mapping keys. A disabled parent disables its subtree. Paths must resolve in the combined overlay source and cannot address individual array entries.
 
 ## Template ownership

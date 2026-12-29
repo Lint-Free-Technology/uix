@@ -5,6 +5,8 @@ description: Learn how to display a full-screen camera stream, video, or image a
 
 UIX can display a full-screen **camera stream**, **video**, or **image** as a background behind your Home Assistant dashboard views and config panels.  The background is controlled entirely through CSS variables set in your theme and supports Jinja2 templates, so you can switch sources per view without any custom code.
 
+While a UIX view background is active, UIX makes Home Assistant's panel and default dashboard background layers transparent so they do not cover it. The previous panel styles are restored when the UIX background is removed. An explicitly configured dashboard view background, or a background applied by a panel itself, can still cover the UIX background.
+
 !!! info "How it works"
     The `ha-drawer` styling patch also controls the view background, which allows the feature to work in dashboard views *and* config panels.  Variables must be set on `:host` inside the `uix-drawer` theme key so they are readable via `getComputedStyle(ha-drawer)`.  Because `ha-drawer` persists across navigation, the background element is **reused** when navigating between views with the same  / video / image — no teardown/recreate cycle.
 
@@ -23,6 +25,15 @@ UIX can display a full-screen **camera stream**, **video**, or **image** as a ba
 | :camera:  `--uix-camera-pan-x` | Horizontal shift.  Accepts any CSS length or percentage. Positive values move the stream right (showing more of the left side of the camera). |
 | :camera:  `--uix-camera-pan-y` | Vertical shift.  Accepts any CSS length or percentage. Positive values move the stream down (showing more of the top of the camera). |
 
+A named [theme media source](themes.md#media-sources) can supply the URL. UIX updates the background when the source changes or is cleared.
+
+```yaml
+uix-drawer: |
+  :host {
+    --uix-view-background-image: var(--uix-media-source-james_bond);
+  }
+```
+
 :camera: The camera CSS zoom and pan CSS variables can be set either on `:host` inside `uix-drawer` or inside `uix-view-background`. See [camera positioning](#camera-positioning) and [camera zoom and pan](#camera-zoom-and-pan).
 
 **Priority order**: `camera-entity` → `image-entity` → `video` → `image` → `background`.  All five slots can be active simultaneously as independent layers.
@@ -38,6 +49,8 @@ The `--uix-view-background-cover` variable controls how much of the viewport the
 |---|---|
 | `view` *(default)* | Background fills only the **content area** — offset below the top bar (`--header-height`) and to the right of the sidebar.  The offset adjusts automatically when the sidebar is resized or toggled. NOTE: For any config panels like developer tools which have double header height, the view will not compensate beyond `--header-height`. |
 | `full` | Background fills the **entire viewport**, sitting behind the top bar and sidebar. |
+
+With `full` coverage, the background sits behind the header and sidebar. Their colors remain controlled by the theme, so use transparent or translucent colors if you want the background to show through.
 
 ## Basic examples
 
@@ -91,6 +104,16 @@ my-theme:
   uix-drawer: |
     :host {
       --uix-view-background: url('/local/background.jpg') center / cover no-repeat;
+      --uix-view-background-cover: full;
+    }
+```
+
+For a [theme media source](themes.md#media-sources), use its `-url` variable as the image value in the shorthand:
+
+```yaml
+  uix-drawer: |
+    :host {
+      --uix-view-background: var(--uix-media-source-james_bond-url, url('/local/fallback.jpg')) center / cover no-repeat;
       --uix-view-background-cover: full;
     }
 ```
@@ -304,9 +327,9 @@ my-theme:
     }
 ```
 
-## Making top app bar and sidebar transparent
+## Styling the top app bar and sidebar
 
-You can use UIX styling on `uix-top-app-bar-fixed` to make the top app bar and sidebar transparent. Further config panels may have their own toolbars which you may also need to style via `uix-config`.
+You can use UIX styling on `uix-top-app-bar-fixed` to customize the top app bar and sidebar, including their background colors. Config panels may have their own toolbars which you may also need to style via `uix-config`.
 
 [Example](https://github.com/ngocjohn/hass-config/blob/40288532f57eacbbf9dd38b14f20b31ea615a9f5/config/themes/graphite-auto.yaml#L758-L768) as shared by `@ngocjohn` on Home Assistant Community Forum.
 

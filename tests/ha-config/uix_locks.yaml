@@ -19,3 +19,12 @@ uix_locks:
     admins: true
     confirmation:
       title: Second Lock
+  test_templated_confirmation:
+    admins: true
+    confirmation:
+      title: "Hello {{ user }}"
+      text: "{{ entity_name(config.element.entity) }}"
+  test_invalid_confirmation:
+    admins: true
+    confirmation:
+      text: "{{ missing.value }}"

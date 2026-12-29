@@ -1,0 +1,57 @@
+id: theme_media_source
+description: "A theme media source updates the view background and entity image"
+view_path: theme-media-source
+theme: uix-test-media-source
+
+card:
+  type: tile
+  entity: light.bed_light
+
+interactions:
+  - type: wait
+    ms: 3000
+  - type: assert
+    assertions:
+      - type: element_present
+        root: ha-tile-icon
+        selector: 'img[src*="birthday.jpg"]'
+  - type: set_theme_file
+    theme: uix-test-media-source
+    values:
+      uix-media-source: |
+        portrait: >
+          {{ 'media-source://media_source/local/kitchen.jpg' }}
+  - type: ha_service
+    domain: frontend
+    service: reload_themes
+  - type: wait
+    ms: 3000
+
+assertions:
+  - type: element_present
+    root: "div[uix-view-background]"
+    selector: ".uix-bg-image"
+  - type: css_property_not_equals
+    root: "div[uix-view-background]"
+    selector: ".uix-bg-image"
+    property: "backgroundImage"
+    unexpected: "none"
+  - type: object_property_text_starts_with
+    root: hui-tile-card
+    selector: ha-tile-icon
+    property: imageUrl
+    expected: "http://localhost:"
+  - type: element_present
+    root: ha-tile-icon
+    selector: 'img[src*="kitchen.jpg"]'
+
+teardown:
+  - type: set_theme_file
+    theme: uix-test-media-source
+    values:
+      uix-media-source: |
+        portrait: >
+          {{ 'media-source://media_source/local/birthday.jpg' }}
+  - type: ha_service
+    domain: frontend
+    service: reload_themes

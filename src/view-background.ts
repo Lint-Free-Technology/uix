@@ -1,6 +1,7 @@
 import { Unpromise } from "@watchable/unpromise";
 import { hass } from "./helpers/hass";
 import { apply_uix } from "./helpers/apply_uix";
+import { readMediaSourceCssValue } from "./helpers/theme-media-source";
 
 /**
  * How long (ms) to wait after a style-render event or `uix-update` before
@@ -158,6 +159,7 @@ interface BgEntry {
 }
 
 interface ViewBg {
+  generation: number;
   camera: BgEntry | null;
   image: BgEntry | null;
   video: BgEntry | null;
@@ -166,6 +168,10 @@ interface ViewBg {
   background: BgEntry | null;
   /** ResizeObserver watching ha-sidebar for width changes (view cover mode). */
   sidebarObserver: ResizeObserver | null;
+  panelBackground?: {
+    element: HTMLElement;
+    properties: Map<string, { value: string; priority: string }>;
+  };
 }
 
 const _state = new WeakMap<HTMLElement, ViewBg>();
@@ -173,6 +179,7 @@ const _state = new WeakMap<HTMLElement, ViewBg>();
 function _get(view: HTMLElement): ViewBg {
   if (!_state.has(view)) {
     _state.set(view, {
+      generation: 0,
       camera: null,
       image: null,
       video: null,
@@ -184,16 +191,39 @@ function _get(view: HTMLElement): ViewBg {
   return _state.get(view)!;
 }
 
+/** Reveal UIX's background behind Home Assistant's panel and view layers. */
+function _syncPanelBackground(drawer: HTMLElement, bg: ViewBg): void {
+  const active = !!(bg.camera || bg.image || bg.video || bg.plainImage || bg.background);
+  const panel = active ? drawer.querySelector("partial-panel-resolver") as HTMLElement | null : null;
+  if (bg.panelBackground && bg.panelBackground.element !== panel) {
+    const previous = bg.panelBackground;
+    for (const [name, original] of previous.properties) {
+      // Leave a value installed by another owner alone.
+      if (previous.element.style.getPropertyValue(name) !== "transparent" || previous.element.style.getPropertyPriority(name) !== "important") continue;
+      if (original.value) previous.element.style.setProperty(name, original.value, original.priority);
+      else previous.element.style.removeProperty(name);
+    }
+    bg.panelBackground = undefined;
+  }
+  if (!panel || bg.panelBackground) return;
+  const properties = new Map<string, { value: string; priority: string }>();
+  for (const name of ["--ha-panel-background", "--lovelace-background"]) {
+    properties.set(name, { value: panel.style.getPropertyValue(name), priority: panel.style.getPropertyPriority(name) });
+    panel.style.setProperty(name, "transparent", "important");
+  }
+  bg.panelBackground = { element: panel, properties };
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function _readVar(view: HTMLElement, name: string): string {
-  return window
+  return readMediaSourceCssValue(window
     .getComputedStyle(view)
     .getPropertyValue(name)
     .trim()
-    .replace(/^['"]|['"]$/g, "");
+    .replace(/^'|'$/g, ""));
 }
 
 /**
@@ -558,11 +588,14 @@ export function refreshCameraBackground(element: HTMLElement): void {
 export function cleanupViewBackground(element: HTMLElement): void {
   const bg = _state.get(element);
   if (bg) {
+    bg.generation++;
     bg.camera?.container.remove();
     bg.image?.container.remove();
     bg.video?.container.remove();
     bg.plainImage?.container.remove();
     bg.background?.container.remove();
+    bg.camera = bg.image = bg.video = bg.plainImage = bg.background = null;
+    _syncPanelBackground(element, bg);
     bg.sidebarObserver?.disconnect();
     _state.delete(element);
   }
@@ -580,15 +613,18 @@ export function cleanupViewBackground(element: HTMLElement): void {
  * not changed, and tears down stale containers when it has.
  */
 export async function manageViewBackground(element: HTMLElement): Promise<void> {
+  if (!element.isConnected) return;
+  const bg = _get(element);
+  const generation = ++bg.generation;
+  const current = () => _state.get(element) === bg && bg.generation === generation;
   const hs = await hass();
-  if (!hs) return;
+  if (!hs || !current()) return;
 
   const cameraId = _readVar(element, VAR_CAMERA);
   const imageId = _readVar(element, VAR_IMAGE);
   const videoSrc = _readVar(element, VAR_VIDEO);
   const plainImageSrc = _readVar(element, VAR_PLAIN_IMAGE);
   const backgroundValue = _readVar(element, VAR_BACKGROUND);
-  const bg = _get(element);
 
   // --- Camera background ---
   if (cameraId !== (bg.camera?.entityId ?? "")) {
@@ -601,7 +637,8 @@ export async function manageViewBackground(element: HTMLElement): Promise<void> 
           `UIX: ${VAR_CAMERA} must be a camera entity (got '${cameraId}')`
         );
       } else {
-        await _setupCameraBackground(hs, bg, cameraId, element);
+        await _setupCameraBackground(hs, bg, cameraId, element, current);
+        if (!current()) return;
       }
     }
   } else if (bg.camera) {
@@ -627,7 +664,8 @@ export async function manageViewBackground(element: HTMLElement): Promise<void> 
     bg.image = null;
 
     if (imageId) {
-      await _setupImageBackground(hs, bg, imageId, element);
+      await _setupImageBackground(hs, bg, imageId, element, current);
+      if (!current()) return;
     }
   } else if (bg.image) {
     // Entity unchanged — keep cover positioning up to date.
@@ -670,6 +708,8 @@ export async function manageViewBackground(element: HTMLElement): Promise<void> 
     _applyCoverStyles(bg.background.container, element);
   }
 
+  _syncPanelBackground(element, bg);
+
   // Keep the sidebar ResizeObserver active so cover positioning updates
   // automatically whenever the sidebar is resized.
   _ensureSidebarObserver(bg, element);
@@ -679,7 +719,8 @@ async function _setupCameraBackground(
   hs: any,
   bg: ViewBg,
   entityId: string,
-  drawer: HTMLElement
+  drawer: HTMLElement,
+  current: () => boolean
 ): Promise<void> {
   // Wait for ha-camera-stream to be registered (it is loaded lazily by HA).
   const defined = await Unpromise.race([
@@ -688,6 +729,8 @@ async function _setupCameraBackground(
       setTimeout(() => resolve(false), CAMERA_ELEMENT_LOAD_TIMEOUT_MS)
     ),
   ]);
+
+  if (!current()) return;
 
   if (!defined) {
     console.warn(
@@ -737,7 +780,8 @@ async function _setupImageBackground(
   hs: any,
   bg: ViewBg,
   entityId: string,
-  drawer: HTMLElement
+  drawer: HTMLElement,
+  current: () => boolean
 ): Promise<void> {
   const entity = hs.states[entityId];
   const picturePath = entity?.attributes?.entity_picture as string | undefined;
@@ -750,6 +794,8 @@ async function _setupImageBackground(
   }
 
   const signedUrl = await _signPath(hs, picturePath);
+
+  if (!current()) return;
 
   const container = _createContainer(drawer);
 
@@ -838,7 +884,7 @@ function _setupPlainImageBackground(
   imgEl.style.cssText = [
     "width:100%",
     "height:100%",
-    `background-image:url('${src}')`,
+    `background-image:url(${JSON.stringify(src)})`,
     "background-size:cover",
     "background-position:center",
     "background-repeat:no-repeat",
