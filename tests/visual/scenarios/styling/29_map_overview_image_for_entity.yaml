@@ -16,6 +16,9 @@ interactions:
     root: hui-shortcut-card
     selector: ha-card
     settle_ms: 500
+  # Allow the map marker to finish appearing before comparing its image.
+  - type: hover_away
+    settle_ms: 2000
   - type: snapshot
     name: "67a_map_overview_image_for_entity_override_1"
     root:
