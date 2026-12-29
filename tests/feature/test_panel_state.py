@@ -97,7 +97,7 @@ let elapsed = 0;
 global.setTimeout = (callback, delay) => { elapsed += delay; queueMicrotask(callback); };
 const moduleObj = { exports: {} };
 const customRequire = (name) => {
-  if (name === './hass') return { isEmbeddedPanel: () => false, getCustomPanelName: () => '' };
+  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => false, getCustomPanelName: () => '' };
   if (name === './selecttree') return { selectTree: async () => elapsed < 2500 ? loading : panel };
   throw new Error(`Unexpected module import: ${name}`);
 };
@@ -134,7 +134,7 @@ global.location = window.location;
 global.document = {};
 const moduleObj = { exports: {} };
 const customRequire = (name) => {
-  if (name === './hass') return { isEmbeddedPanel: () => true, getCustomPanelName: () => 'my-custom-panel' };
+  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => true, getCustomPanelName: () => 'my-custom-panel' };
   if (name === './selecttree') return { selectTree: async (_document, selector) => selector === 'my-custom-panel' ? panel : null };
   throw new Error(`Unexpected module import: ${name}`);
 };

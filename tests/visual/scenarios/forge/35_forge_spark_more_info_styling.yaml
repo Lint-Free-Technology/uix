@@ -19,7 +19,7 @@ card:
           ha-card.type-custom-uix-forge-blank-card  {
             box-shadow: 2px 4px red;
           }
-        ha-more-info-details $ ha-grouped-list $: |
+        "ha-more-info-details $$ ha-grouped-list $": |
           div.base {
             box-shadow: 2px 4px green;
           }
