@@ -1,3 +1,49 @@
+## [11.0.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0...v11.0.0-beta.0) (2026-12-30)
+
+
+**Requires Home Assistant 2027.1.0 dev/beta or greater**
+
+### ⚠ BREAKING CHANGES
+
+* The Home Summary Spark has been removed. Use an
+Entities Spark to populate the native Home strategy's
+maintenance_hidden_entities, climate_hidden_entities, or
+light_hidden_entities option. This requires a Home Assistant frontend
+that supports those options.
+* UIX frontend state throttling, its integration settings, and its browser override APIs have been removed. Remove scripts and dashboard controls that use the throttle APIs.
+
+### ⭐ New Features
+
+* add UIX Tools panel with legacy States tool ([#817](https://github.com/Lint-Free-Technology/uix/issues/817)) ([6e3a1cf](https://github.com/Lint-Free-Technology/uix/commit/6e3a1cfa5a7355f6b3a9b378ca573d8d557c08d7))
+* replace Home Summary Spark with native strategy options ([109e7a6](https://github.com/Lint-Free-Technology/uix/commit/109e7a6a386fc8642bdc62c238273128d1b5c215))
+* Show Home Assistant skeletons while Forge templates load ([#801](https://github.com/Lint-Free-Technology/uix/issues/801)) ([68bf3cb](https://github.com/Lint-Free-Technology/uix/commit/68bf3cb781fa717a73729161ed3a639ff1849031))
+
+### 🐞 Bug Fixes
+
+* allow touch scrolling over lock overlays ([#841](https://github.com/Lint-Free-Technology/uix/issues/841)) ([2acb9df](https://github.com/Lint-Free-Technology/uix/commit/2acb9dfab0f4b0f260cb268c4472c528dcf25ccc)), closes [#838](https://github.com/Lint-Free-Technology/uix/issues/838)
+* App frame hass updates support Home Assistant 2027.1.0 ([fe08f2c](https://github.com/Lint-Free-Technology/uix/commit/fe08f2cc7cb94a29c0dad79e6abad99f6e638b44))
+* apply local themes on Home Assistant 2027.1 ([#858](https://github.com/Lint-Free-Technology/uix/issues/858)) ([c9b07f1](https://github.com/Lint-Free-Technology/uix/commit/c9b07f1fb2e6cfb1ac5b174af27e6329dd1e63d6))
+* avoid duplicate card styling with skeleton overlays introduced in Home Assistant 2027.1.0 ([#796](https://github.com/Lint-Free-Technology/uix/issues/796)) ([26dd9d5](https://github.com/Lint-Free-Technology/uix/commit/26dd9d5d1b62e9d8a3b0a0f7ec3cebb7cc30ff61))
+* Panel template context updates to support Home Assistant 2027.1.0 ([4be03a6](https://github.com/Lint-Free-Technology/uix/commit/4be03a63ec33d484cb2e716508d4bed9a8cc7cf0))
+* preserve Forge badge preview through skeleton overlays introduced in Home Assistant 2027.1.0 ([#797](https://github.com/Lint-Free-Technology/uix/issues/797)) ([ef511e4](https://github.com/Lint-Free-Technology/uix/commit/ef511e43797f1d4e7a3af571a5eae417e3f6781c))
+* preserve UIX in card and badge visual editors with Home Assistant 2027.1.0 ([#799](https://github.com/Lint-Free-Technology/uix/issues/799)) ([1f26af3](https://github.com/Lint-Free-Technology/uix/commit/1f26af32bf91a324fa3611b85b8d645541d9f700))
+* prevent skeleton wrapper spacing for Forge footer with Home Assistant 2027.1.0 ([#798](https://github.com/Lint-Free-Technology/uix/issues/798)) ([71c66df](https://github.com/Lint-Free-Technology/uix/commit/71c66dfaa1f64227a3833f296571bb09b9963e3c))
+* support context-only Home Assistant hosts for uix-context on elements whch no longer have hass after Home Assistant 2027.1.0 ([#806](https://github.com/Lint-Free-Technology/uix/issues/806)) ([fd11093](https://github.com/Lint-Free-Technology/uix/commit/fd11093d46604caaa9211b153c9a8dcb91add5c2))
+* UIX Forge, Broker, Locks reload buttons fail immediately in Home Assistant 2027.1.0 ([#792](https://github.com/Lint-Free-Technology/uix/issues/792)) ([9c586ec](https://github.com/Lint-Free-Technology/uix/commit/9c586ecb4dd1267454ef41dae217218aabe21ba7))
+* **broker:** subscribe tile icons to entity states ([#809](https://github.com/Lint-Free-Technology/uix/issues/809)) ([d1a0616](https://github.com/Lint-Free-Technology/uix/commit/d1a0616960c95baa0738028c67713dd679a7fdfa))
+* **ci:** notify beta recipients when stable releases ship ([#855](https://github.com/Lint-Free-Technology/uix/issues/855)) ([c519819](https://github.com/Lint-Free-Technology/uix/commit/c519819fd702db9aa5e39b7ee3bce4dd784e3872))
+* **forge:** Retry styling and Sparks when delayed cards rebuild ([#805](https://github.com/Lint-Free-Technology/uix/issues/805)) ([84ac051](https://github.com/Lint-Free-Technology/uix/commit/84ac0513ab7df69d45df0b6d5f4025a8c3451772))
+
+### 📔 Documentation
+
+* explain tile card name context rules since Home Assistant 2027.1.0 ([#811](https://github.com/Lint-Free-Technology/uix/issues/811)) ([b4d8cc6](https://github.com/Lint-Free-Technology/uix/commit/b4d8cc61db33310f0d518f4a90b7b01d396ab3b1))
+* filter Maintenance summary and subview ([#807](https://github.com/Lint-Free-Technology/uix/issues/807)) ([54b6c7c](https://github.com/Lint-Free-Technology/uix/commit/54b6c7c54f56bf176b30f9edebcac7e606660740))
+* update custom card DOM trees for skeletons introduced in Home Assistant 2027.1.0 ([#800](https://github.com/Lint-Free-Technology/uix/issues/800)) ([69a3e29](https://github.com/Lint-Free-Technology/uix/commit/69a3e295c37a8ab1c2fae92b950b7263110dfd5a))
+
+### ⚙️ Miscellaneous
+
+* remove frontend state throttling ([#808](https://github.com/Lint-Free-Technology/uix/issues/808)) ([87f1bb3](https://github.com/Lint-Free-Technology/uix/commit/87f1bb3a91c5b9444458811d1fce4f7450f02bdb))
+
 ## [10.1.0](https://github.com/Lint-Free-Technology/uix/compare/v10.0.0...v10.1.0) (2026-12-29)
 
 
