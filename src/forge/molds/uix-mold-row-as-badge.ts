@@ -1,5 +1,6 @@
-import { HuiBadge, UixForgeConfigPath } from "../uix-forge-types";
+import { UixForgeConfigPath } from "../uix-forge-types";
 import { UixForgeMoldBase } from "./uix-mold-base";
+import { badgePreview } from "./badge-preview";
 
 export class UixForgeMoldRowAsBadge extends UixForgeMoldBase {
   type = "row_as_badge";
@@ -14,7 +15,7 @@ export class UixForgeMoldRowAsBadge extends UixForgeMoldBase {
   }
 
   isPreview(): boolean {
-    return (this.forge.parentElement as HuiBadge)?.preview || false;
+    return badgePreview(this.forge);
   }
 
   handleRowVisibilityChanged = (event: Event) => {
@@ -31,12 +32,12 @@ export class UixForgeMoldRowAsBadge extends UixForgeMoldBase {
   }
 
   connectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
     this.forge.addEventListener("row-visibility-changed", this.handleRowVisibilityChanged);
   }
 
   disconnectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
     this.forge.removeEventListener("row-visibility-changed", this.handleRowVisibilityChanged);
   }
 

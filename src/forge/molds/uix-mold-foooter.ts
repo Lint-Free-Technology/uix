@@ -22,6 +22,12 @@ export class UixForgeMoldFooter extends UixForgeMoldBase {
     this.forge.style.display = "contents";
     const parentCard: HTMLElement | null = this.forge.closest("hui-card");
     if (parentCard && !this.forge.hidden) {
+      // Newer Home Assistant versions place an overlay between hui-card and
+      // Forge. It must not leave a layout box around the fixed footer either.
+      const parent = this.forge.parentElement;
+      if (parent?.localName === "ha-skeleton-overlay" && parent.parentElement === parentCard) {
+        parent.style.display = "contents";
+      }
       parentCard.style.display = "contents";
       const parentCardSection: HTMLElement | null = parentCard.closest(".card");
       if (parentCardSection){ 

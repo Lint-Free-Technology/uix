@@ -1,5 +1,6 @@
-import { HuiBadge, HuiCard, UixForgeConfigPath } from "../uix-forge-types";
+import { HuiCard, UixForgeConfigPath } from "../uix-forge-types";
 import { UixForgeMoldBase } from "./uix-mold-base";
+import { badgePreview } from "./badge-preview";
 
 export class UixForgeMoldCardAsBadge extends UixForgeMoldBase {
   type = "card_as_badge";
@@ -18,7 +19,7 @@ export class UixForgeMoldCardAsBadge extends UixForgeMoldBase {
   }
 
   isPreview(): boolean {
-    return (this.forge.parentElement as HuiBadge)?.preview || false;
+    return badgePreview(this.forge);
   }
 
   handleCardVisibilityChanged = (event: Event) => {
@@ -35,12 +36,12 @@ export class UixForgeMoldCardAsBadge extends UixForgeMoldBase {
   }
 
   connectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
     this.forge.addEventListener("card-visibility-changed", this.handleCardVisibilityChanged);
   }
 
   disconnectedCallback(): void {
-    this.forge.preview = (this.forge.parentElement as HuiBadge)?.preview || false;
+    this.forge.preview = badgePreview(this.forge);
     this.forge.removeEventListener("card-visibility-changed", this.handleCardVisibilityChanged);
   }
 

@@ -33,12 +33,7 @@ export async function applyFrontendThemeOnElement(
     // Must wait for the element to be updated so hass is available on the element before applying theme
     await element.updateComplete;
 
-    // Bind the _applyTheme method from hui-view-container to the element and call it
-    // _applyTheme is a private method as per below. Needs element.hass.themes and element.theme
-    // private _applyTheme() {
-    // if (this.hass) {
-    //   applyThemesOnElement(this, this.hass?.themes, this.theme);
-    // }
+    // Home Assistant 2027.1 reads _themes in the borrowed method.
     element.theme = selectedTheme;
     const hassDescriptor =
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "hass") ||
@@ -62,8 +57,28 @@ export async function applyFrontendThemeOnElement(
     } else if (!element.hass) {
       element.hass = hs;
     }
-    const applyTheme = huiViewContainerSurrogate._applyTheme.bind(element);
-    applyTheme();
+    const themesDescriptor = Object.getOwnPropertyDescriptor(element, "_themes");
+    if (themesDescriptor && !themesDescriptor.configurable) {
+      if (!("value" in themesDescriptor) || !themesDescriptor.writable) {
+        throw new Error("Cannot temporarily provide themes to the target element");
+      }
+      Object.defineProperty(element, "_themes", { value: hs.themes });
+    } else {
+      Object.defineProperty(element, "_themes", {
+        value: hs.themes,
+        writable: true,
+        configurable: true,
+      });
+    }
+    try {
+      huiViewContainerSurrogate._applyTheme.call(element);
+    } finally {
+      if (themesDescriptor) {
+        Object.defineProperty(element, "_themes", themesDescriptor);
+      } else {
+        delete (element as ThemeElement & { _themes?: any })._themes;
+      }
+    }
     return true;
   } catch (e) {
     console.error("UIX: Error applying local theme on element:", element, e);

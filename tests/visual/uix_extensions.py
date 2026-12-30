@@ -1,7 +1,7 @@
 """UIX-specific extensions for the ha-tests scenario runner.
 
 Importing this module registers the UIX interaction types
-(``add_foundry``, ``delete_foundry``, ``assert_path``, ``playwright_click``, ``entity_registry_labels``, ``add_foundry_file``,
+(``add_foundry``, ``delete_foundry``, ``assert_path``, ``playwright_click``, ``accept_marketplace_warning``, ``entity_registry_labels``, ``add_foundry_file``,
 ``remove_foundry_file``, ``reload_foundry_files``, ``add_broker_file``,
 ``remove_broker_file``, ``reload_broker_files``, ``set_theme_file``) with
 :mod:`scenario_runner` so they can be used in scenario YAML files.
@@ -39,6 +39,9 @@ assert_path
 
 playwright_click
     Click an open-shadow-DOM selector using Playwright actionability checks. Set `occurrence` when a responsive layout renders multiple matching targets.
+
+accept_marketplace_warning
+    Accept the Home Assistant Marketplace warning when it is displayed.
 
 add_foundry_file
     Register a YAML foundry file with UIX via ``uix/add_foundry_file``.
@@ -190,6 +193,19 @@ def _playwright_click(page: "Page | None", interaction: dict[str, Any], ha: Any 
     if page is None:
         raise ValueError("playwright_click requires the browser page")
     page.locator(interaction["selector"]).nth(interaction.get("occurrence", 0)).click(no_wait_after=True, timeout=interaction.get("timeout_ms", 5000))
+    page.wait_for_timeout(interaction.get("settle_ms", 500))
+
+
+def _accept_marketplace_warning(page: "Page | None", interaction: dict[str, Any], ha: Any = None) -> None:
+    """Accept the warning in a fresh browser context, if shown."""
+    if page is None:
+        raise ValueError("accept_marketplace_warning requires the browser page")
+    page.locator("ha-marketplace-router").wait_for(state="attached")
+    warning = page.locator("ha-marketplace-warning ha-dialog[open]")
+    if warning.count():
+        warning.locator("ha-checkbox").click()
+        warning.locator('ha-button[slot="primaryAction"]').click()
+        warning.wait_for(state="detached")
     page.wait_for_timeout(interaction.get("settle_ms", 500))
 
 
@@ -578,6 +594,36 @@ def _webhook(page: "Page | None", interaction: dict[str, Any], ha: Any = None) -
     ).raise_for_status()
 
 
+def _forge_footer_layout(page: "Page | None", assertion: dict[str, Any]) -> None:
+    """Check the footer and any HA skeleton wrapper leave no layout box."""
+    if page is None:
+        raise ValueError("forge_footer_layout requires a browser page")
+    result = page.locator("uix-forge").first.evaluate(
+        """(forge) => {
+          const card = forge.closest("hui-card");
+          const parent = forge.parentElement;
+          const overlay = parent?.localName === "ha-skeleton-overlay" ? parent : null;
+          return {
+            cardHidden: card?.hidden,
+            cardDisplay: card && getComputedStyle(card).display,
+            forgeDisplay: getComputedStyle(forge).display,
+            overlayDisplay: overlay && getComputedStyle(overlay).display,
+            overlayRects: overlay && overlay.getClientRects().length,
+          };
+        }"""
+    )
+    if assertion.get("expected_hidden", False):
+        assert result["cardHidden"] is True, result
+        assert result["cardDisplay"] == "none", result
+        return
+    assert result["cardHidden"] is False, result
+    assert result["cardDisplay"] == "contents", result
+    assert result["forgeDisplay"] == "contents", result
+    if result["overlayDisplay"] is not None:
+        assert result["overlayDisplay"] == "contents", result
+        assert result["overlayRects"] == 0, result
+
+
 def _shadow_dom_host_property_text_equals(page: "Page | None", assertion: dict[str, Any]) -> None:
     """Assert a nested property on a host found across open shadow roots."""
     if page is None:
@@ -620,6 +666,30 @@ def _shadow_dom_host_property_text_equals(page: "Page | None", assertion: dict[s
         f"expected {assertion['expected']!r}, got {result['value']!r}"
     )
 
+def _ha_card_entity_name(page: "Page | None", assertion: dict[str, Any]) -> None:
+    """Check the formatter consumed by a native HA card for an entity."""
+    if page is None:
+        raise ValueError("ha_card_entity_name requires a browser page")
+    result = page.evaluate(
+        """({ selector, entity, occurrence }) => {
+          const matches = [];
+          const collect = root => {
+            matches.push(...root.querySelectorAll(selector));
+            for (const child of root.querySelectorAll('*')) {
+              if (child.shadowRoot) collect(child.shadowRoot);
+            }
+          };
+          collect(document);
+          const card = matches[occurrence];
+          const state = card?._stateObjs?.[entity];
+          if (!card || !state || !card._formatters?.formatEntityName) return null;
+          return card._formatters.formatEntityName(state);
+        }""",
+        {"selector": assertion["selector"], "entity": assertion["entity"], "occurrence": assertion.get("occurrence", 0)},
+    )
+    assert result == assertion["expected"]
+
+
 # ---------------------------------------------------------------------------
 # Registration — executed at import time
 # ---------------------------------------------------------------------------
@@ -628,6 +698,7 @@ register_interaction_type("add_foundry", _add_foundry)
 register_interaction_type("delete_foundry", _delete_foundry)
 register_interaction_type("assert_path", _assert_path)
 register_interaction_type("playwright_click", _playwright_click)
+register_interaction_type("accept_marketplace_warning", _accept_marketplace_warning)
 register_interaction_type("entity_registry_labels", _set_entity_registry_labels)
 register_interaction_type("add_foundry_file", _add_foundry_file)
 register_interaction_type("remove_foundry_file", _remove_foundry_file)
@@ -638,4 +709,6 @@ register_interaction_type("reload_broker_files", _reload_broker_files)
 register_interaction_type("set_theme_file", _set_theme_file)
 register_interaction_type("mock_history", _mock_history)
 register_interaction_type("webhook", _webhook)
+register_assertion_type("forge_footer_layout", _forge_footer_layout)
+register_assertion_type("ha_card_entity_name", _ha_card_entity_name)
 register_assertion_type("shadow_dom_host_property_text_equals", _shadow_dom_host_property_text_equals)

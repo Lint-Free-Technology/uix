@@ -2,6 +2,36 @@ import { patch_element } from "../helpers/patch_function";
 import { ModdedElement, apply_uix } from "../helpers/apply_uix";
 import { setupFrameRuntime, type UixFrameOptions, updateFrameRuntimeHass } from "../frame/frame-api";
 import { selectTree } from "../helpers/selecttree";
+import { provideHass } from "../helpers/hass";
+
+const appFrames = new Map<any, { iframe: HTMLIFrameElement; options: UixFrameOptions }>();
+let currentHass: any;
+let watchingHass = false;
+
+function refreshAppFrame(iframe: HTMLIFrameElement, options: UixFrameOptions) {
+  if (!currentHass) return;
+  updateFrameRuntimeHass(iframe, options, currentHass);
+  if ((iframe as any)._uixFrameSetup) return;
+  (iframe as any)._uixFrameSetup = true;
+  setupFrameRuntime(iframe, options);
+}
+
+function watchAppFrameHass() {
+  if (watchingHass) return;
+  watchingHass = true;
+  void provideHass({
+    set hass(value) {
+      if (!value?.connection) return;
+      currentHass = value;
+      for (const { iframe, options } of appFrames.values()) {
+        refreshAppFrame(iframe, options);
+      }
+    },
+  }).catch((error) => {
+    watchingHass = false;
+    console.error("UIX: Unable to watch app frame state", error);
+  });
+}
 
 export function appThemeTypes(slug: string): string[] {
   if (!slug) return [];
@@ -55,11 +85,9 @@ function applyAppPanelUix(panel: any) {
     };
     frameOptions.themeTypes = appThemeTypes(slug);
     (iframe as any)._uixFrameOptions = frameOptions;
-    updateFrameRuntimeHass(iframe, frameOptions, panel.hass);
-
-    if ((iframe as any)._uixFrameSetup) return;
-    (iframe as any)._uixFrameSetup = true;
-    setupFrameRuntime(iframe, frameOptions);
+    appFrames.set(panel, { iframe, options: frameOptions });
+    watchAppFrameHass();
+    refreshAppFrame(iframe, frameOptions);
   };
 
   const iframe = panel.shadowRoot?.querySelector("iframe") as HTMLIFrameElement | null;
@@ -108,6 +136,17 @@ async function applyActiveAppPanelUix() {
 
 @patch_element("ha-panel-app", () => void applyActiveAppPanelUix())
 class HaPanelAppPatch extends ModdedElement {
+  disconnectedCallback(_orig, ...args) {
+    appFrames.delete(this);
+    this._uixFrameObserver?.disconnect();
+    delete this._uixFrameObserver;
+    if (this._uixFrameConfigListener) {
+      (window as any).uixCoordinator?.removeEventListener?.("uix-config-update", this._uixFrameConfigListener);
+      delete this._uixFrameConfigListener;
+    }
+    _orig?.(...args);
+  }
+
   updated(_orig, ...args) {
     _orig?.(...args);
     applyAppPanelUix(this);

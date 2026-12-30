@@ -7,7 +7,7 @@ export function createBuild(input, file, { webAwesome = false } = {}) {
     platform: "browser",
     tsconfig: "./tsconfig.json",
     transform: { target: "es2017" },
-    output: { file, format: "esm", minify: !watch },
+    output: { file, format: "esm", minify: !watch, codeSplitting: false },
     plugins: webAwesome ? [webAwesomeCompatibility()] : [],
   };
 }

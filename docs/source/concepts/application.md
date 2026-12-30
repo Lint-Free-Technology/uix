@@ -5,6 +5,8 @@ description: Learn about how UI eXtension patches and applies to UI elements in 
 
 UIX has near 100% coverage of standard Home Assistant Frontend cards while still supporting custom cards not utilising the modern Home Assistant rendering container for cards.
 
+When editing cards and badges visually, UIX keeps their `uix` and `card_mod` configuration out of native editor validation and preserves it when visual changes are saved.
+
 For the UIX Styling lifecycle events emitted when a `<uix-node>` is attached,
 renders styles, or reprocesses a theme update, see [UIX Styling lifecycle
 events](../broker/realms.md#uix-styling-lifecycle-events). They can be used by
@@ -23,10 +25,11 @@ UIX Broker to react to a specific element becoming available or restyling.
     - Base CSS styles via `:host { }` or card styles via `ha-card { }`.
 
 ```console
-hui-card           ⇐ UIX patches here
-  ↳ tile           ⇐ this is `:host` for UIX and where UIX `class` is set
-    ↳ shadowRoot   ⇐ UIX applies here, `ha-card` is in light DOM
-      ↳ ha-card    ⇐ UIX v4 also patches here but ignores due to known standard structure
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ tile                  ⇐ this is `:host` for UIX and where UIX `class` is set
+      ↳ shadowRoot          ⇐ UIX applies here, `ha-card` is in light DOM
+        ↳ ha-card           ⇐ UIX also patches here but ignores due to known standard structure
 ```
 
 ## Custom card structure - button-card as an example
@@ -38,12 +41,13 @@ hui-card           ⇐ UIX patches here
     - Legacy `ha-card` patch and application is at `ha-card` level where `ha-card { }` will work.
 
 ```console
-hui-card                 ⇐ UIX patches here
-  ↳ button-card          ⇐ this is `:host` for UIX and where UIX `class` is set
-    ↳ shadowRoot         ⇐ UIX applies here
-      ↳div
-        ↳ ha-card        ⇐ UIX patches and applies here, does not ignore as it is not a standard structure. UIX class is also set here.
-          ↳ shadowRoot
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ button-card           ⇐ this is `:host` for UIX and where UIX `class` is set
+      ↳ shadowRoot          ⇐ UIX applies here
+        ↳ div
+          ↳ ha-card         ⇐ UIX patches and applies here, does not ignore as it is not a standard structure. UIX class is also set here.
+            ↳ shadowRoot
 ```
 
 ## Custom card structure - streamline-card with tile
@@ -54,13 +58,14 @@ hui-card                 ⇐ UIX patches here
     - Legacy ha-card patch and apply for loaded card is at ha-card level where `ha-card { }` will work.
 
 ```console
-hui-card                 ⇐ UIX patches here
-  ↳ streamline-card      ⇐ this is `:host` for UIX and where UIX `class` is set for the host custom card from host card's UIX config
-    ↳ shadowRoot         ⇐ UIX applies here for host custom card
-      ↳ tile
-        ↳ shadowRoot
-          ↳ ha-card      ⇐ UIX patches and applies here for card loaded by custom card, does not ignore as it is not a standard structure. UIX class is set here for card loaded by host custom card from the loaded card's UIX config
-            ↳ shadowRoot
+hui-card                    ⇐ UIX patches here
+  ↳ ha-skeleton-overlay     ⇐ present in newer Home Assistant versions
+    ↳ streamline-card       ⇐ this is `:host` for UIX and where UIX `class` is set for the host custom card from host card's UIX config
+      ↳ shadowRoot          ⇐ UIX applies here for host custom card
+        ↳ tile
+          ↳ shadowRoot
+            ↳ ha-card       ⇐ UIX patches and applies here for card loaded by custom card, does not ignore as it is not a standard structure. UIX class is set here for card loaded by host custom card from the loaded card's UIX config
+              ↳ shadowRoot
 ```
 
 ___

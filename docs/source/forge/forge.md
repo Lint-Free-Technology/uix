@@ -10,9 +10,13 @@ UIX Forge (`custom:uix-forge`) is a custom Lovelace element that combines templa
 - **Add sparks** — self-contained behaviors that augment the forged element.
 - **Apply UIX styles** to the forged element, exactly like any other element. Additionally any spark variables are made available in the `uixForge` template variable.
 
+On Home Assistant versions with skeleton loading, a Forge in a card or badge placement with `forge.hidden` omitted or set to `false` uses Home Assistant’s loading skeleton while its templates load. This includes the `badge_as_card`, `row_as_card`, `card_as_badge`, and `row_as_badge` molds. The wrapped element then handles its own loading display. For a card placement, the placeholder uses available `forge.grid_options`; unresolved options use a temporary default until their templates resolve. If a wrapped card or badge finishes loading later, Forge retries Spark targets when Home Assistant rebuilds its wrapper.
+
 ## Visual editor — Cards and Badges
 
 You can use the Forge visual editor for Cards and Badges. Choose the Home Assistant card or badge you want to use, edit it with its normal Home Assistant editor, then add Forge templates, Sparks, UIX styling, and Foundries around it. You can start without choosing an element too, which is useful for a blank Forge that will only use Sparks.
+
+Badge-hosted Forge elements follow Home Assistant's preview state, including when Home Assistant wraps the badge in a loading skeleton.
 
 Until you choose an element type, Card and Badge Forge automatically use their built-in blank card or blank badge. This automatic type selection is not saved in the dashboard configuration.
 
@@ -1044,6 +1048,8 @@ When editing the dashboard in UI mode, the section will be surrounded by red das
 ## Footer
 
 Use `mold: footer` to overlay a fixed-position card at the bottom of the viewport. The forged element appears pinned at the bottom of the screen regardless of where the `custom:uix-forge` card is placed in the dashboard. The forge element itself renders as `display: contents`, so it does not take up space in the grid.
+
+When Home Assistant adds a card loading skeleton, the footer's containing overlay also leaves no layout box after the footer is ready.
 
 You can use `mold: footer` on sections, masonry and panel dashboards. On a sections dashboard using in place of standard Home Assistant footer gives you added visibility flexibility by using a template for `hidden`.
 

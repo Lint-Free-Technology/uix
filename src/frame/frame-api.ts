@@ -47,19 +47,22 @@ export function installFrameRuntime(iframe: HTMLIFrameElement, options: UixFrame
   }
 }
 
-/** Update frame state and notify its runtime when the active theme may have changed. */
+/** Update frame state and notify its runtime when theme or panel context changes. */
 export function updateFrameRuntimeHass(
   iframe: HTMLIFrameElement,
   options: UixFrameOptions,
   hass: any,
 ) {
   const themesChanged = options.hass?.themes !== hass?.themes;
+  const panelContextChanged = options.hass?.themes?.theme !== hass?.themes?.theme ||
+    options.hass?.localize !== hass?.localize;
   options.hass = hass;
 
   try {
     const frameWindow = iframe.contentWindow;
-    if (!themesChanged || frameWindow?.uixFrameOptions !== options) return;
-    frameWindow.dispatchEvent(new Event("uix-frame-hass-update"));
+    if (frameWindow?.uixFrameOptions !== options) return;
+    if (themesChanged) frameWindow.dispatchEvent(new Event("uix-frame-hass-update"));
+    if (panelContextChanged) frameWindow.dispatchEvent(new Event("uix-frame-context-update"));
   } catch (error) {
     console.warn("UIX: failed to update frame runtime state", error);
   }

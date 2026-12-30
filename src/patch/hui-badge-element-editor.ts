@@ -1,5 +1,6 @@
 import { LitElement } from "lit";
-import { patch_element, patch_getter, patch_object } from "../helpers/patch_function";
+import { patch_element, patch_getter } from "../helpers/patch_function";
+import { compatibleElementClass, patchConfigEditor, restoreUix } from "./editor-uix-compat";
 
 class ConfigBadgeElementPatch extends LitElement {
   _uixData?;
@@ -14,7 +15,8 @@ class ConfigBadgeElementPatch extends LitElement {
     };
     if (newConfig.uix) {
       this._uixData.uix = newConfig.uix;
-    } else if (newConfig.card_mod) {
+    }
+    if (newConfig.card_mod) {
       this._uixData.card_mod = newConfig.card_mod;
     }
     delete newConfig.uix;
@@ -24,6 +26,7 @@ class ConfigBadgeElementPatch extends LitElement {
   }
 
   _valueChanged(_orig, ev, ...rest) {
+    if (this.localName === "hui-config-editor") return _orig(ev, ...rest);
     const uixData = this._uixData;
     if (uixData && (uixData.uix)) {
       ev.detail.value.uix = uixData.uix;
@@ -71,9 +74,23 @@ class HuiBadgeElementEditorPatch extends LitElement {
   async getConfigElement(_orig, ...args) {
     const retval = await _orig(...args);
 
-    patch_object(retval, ConfigBadgeElementPatch);
+    patchConfigEditor(retval, ConfigBadgeElementPatch);
 
     return retval;
+  }
+
+  async getElementClass(_orig, ...args) {
+    return compatibleElementClass(await _orig?.(...args));
+  }
+
+  async loadConfigElement(_orig, ...args) {
+    await _orig?.(...args);
+    patchConfigEditor(this._configElement, ConfigBadgeElementPatch);
+  }
+
+  _handleUIConfigChanged(_orig, ev, ...rest) {
+    restoreUix(this.value, ev.detail.config);
+    return _orig?.(ev, ...rest);
   }
 
 }

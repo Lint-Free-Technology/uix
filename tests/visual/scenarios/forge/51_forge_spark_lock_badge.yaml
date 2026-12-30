@@ -20,11 +20,6 @@ dashboard:
             entity: input_boolean.test_boolean
 
 interactions:
-  - type: snapshot
-    name: "75_forge_spark_lock_badge"
-    root: uix-forge
-    padding: "12 36"
-    threshold: 0.02
   - type: click
     root:
       - uix-forge

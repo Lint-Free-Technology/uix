@@ -1,5 +1,6 @@
 import { LitElement } from "lit";
-import { patch_element, patch_getter, patch_object } from "../helpers/patch_function";
+import { patch_element, patch_getter } from "../helpers/patch_function";
+import { compatibleElementClass, patchConfigEditor, restoreUix } from "./editor-uix-compat";
 
 class ConfigCardElementPatch extends LitElement {
   _uixData?;
@@ -16,7 +17,8 @@ class ConfigCardElementPatch extends LitElement {
     };
     if (newConfig.uix) {
       this._uixData.uix = newConfig.uix;
-    } else if (newConfig.card_mod) {
+    }
+    if (newConfig.card_mod) {
       this._uixData.card_mod = newConfig.card_mod;
     }
     delete newConfig.uix;
@@ -28,7 +30,8 @@ class ConfigCardElementPatch extends LitElement {
         this._uixData.entities[i] = { uix: undefined, card_mod: undefined };
         if (e.uix) {
           this._uixData.entities[i].uix = e.uix;
-        } else if (e.card_mod) {
+        }
+        if (e.card_mod) {
           this._uixData.entities[i].card_mod = e.card_mod;
         }
         delete e.uix;
@@ -109,19 +112,22 @@ class HuiCardElementEditorPatch extends LitElement {
   async getConfigElement(_orig, ...args) {
     const retval = await _orig(...args);
 
-    patch_object(retval, ConfigCardElementPatch);
+    patchConfigEditor(retval, ConfigCardElementPatch);
 
     return retval;
   }
 
+  async getElementClass(_orig, ...args) {
+    return compatibleElementClass(await _orig?.(...args));
+  }
+
+  async loadConfigElement(_orig, ...args) {
+    await _orig?.(...args);
+    patchConfigEditor(this._configElement, ConfigCardElementPatch);
+  }
+
   _handleUIConfigChanged(_orig, ev, ...rest) {
-    const uixData = this._configElement?._uixData;
-    if (uixData && (uixData.uix)) {
-      ev.detail.config.uix = uixData.uix;
-    }
-    if (uixData && uixData.card_mod) {
-      ev.detail.config.card_mod = uixData.card_mod;
-    }
+    restoreUix(this.value ?? this._configElement?._uixData, ev.detail.config);
     _orig(ev, ...rest);
   }
 

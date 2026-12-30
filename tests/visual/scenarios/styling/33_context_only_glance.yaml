@@ -1,0 +1,33 @@
+id: context_only_glance
+description: "Direct UIX context reaches the native glance card formatter"
+
+view_path: context-only-glance
+
+cards:
+  - type: glance
+    entities:
+      - sun.sun
+    uix:
+      context:
+        entity_name:
+          rules:
+            - when:
+                request: default
+              use:
+                - type: text
+                  text: Scoped name
+
+  - type: glance
+    entities:
+      - sun.sun
+
+assertions:
+  - type: ha_card_entity_name
+    selector: hui-glance-card
+    entity: sun.sun
+    expected: Scoped name
+  - type: ha_card_entity_name
+    selector: hui-glance-card
+    occurrence: 1
+    entity: sun.sun
+    expected: Sun

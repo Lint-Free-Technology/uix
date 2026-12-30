@@ -85,6 +85,20 @@ export class Uix extends LitElement {
 
   _cancel_style_child = [];
 
+  private _wrapperUpdateRoot?: Node;
+  private _connectionGeneration = 0;
+  private _onWrapperUpdated = (event: Event) => {
+    const source = event.composedPath()[0] as Element | undefined;
+    if (!this.isConnected || (source?.localName !== "hui-card" && source?.localName !== "hui-badge")) return;
+    void this.refresh();
+  };
+
+  private _stopWatchingWrapperUpdates() {
+    this._wrapperUpdateRoot?.removeEventListener("card-updated", this._onWrapperUpdated, { capture: true });
+    this._wrapperUpdateRoot?.removeEventListener("badge-updated", this._onWrapperUpdated, { capture: true });
+    this._wrapperUpdateRoot = undefined;
+  }
+
   _observer: MutationObserver = new MutationObserver((mutations) => {
     // MutationObserver to keep track of any changes to the parent element
     // e.g. when elements are changed after creation.
@@ -298,6 +312,7 @@ export class Uix extends LitElement {
   }
 
   private async _connect() {
+    const connectionGeneration = ++this._connectionGeneration;
     const styles = this._fixed_styles ?? {};
 
     const styleChildren = {};
@@ -356,11 +371,19 @@ export class Uix extends LitElement {
         );
       }
     }
+    // A newer pass or disconnect can occur while old children are awaited.
+    if (!this.isConnected || connectionGeneration !== this._connectionGeneration) return;
     this.uix_children = styleChildren;
+    this._observer.disconnect();
+    this._stopWatchingWrapperUpdates();
     if (hasChildren) {
-      this._observer.disconnect();
       const parentEl = this.parentElement ?? this.parentNode;
       if (parentEl) {
+        // A nested card or badge can rebuild after selector retries have ended.
+        // Capture it before Home Assistant's wrapper stops propagation.
+        this._wrapperUpdateRoot = parentEl;
+        parentEl.addEventListener("card-updated", this._onWrapperUpdated, { capture: true });
+        parentEl.addEventListener("badge-updated", this._onWrapperUpdated, { capture: true });
         // Observe changes to the parent element to catch any changes
         if (this.debug) {
           this._debug("Observing for changes on:", parentEl);
@@ -399,7 +422,9 @@ export class Uix extends LitElement {
   }
 
   private async _disconnect() {
+    this._connectionGeneration += 1;
     this._observer.disconnect();
+    this._stopWatchingWrapperUpdates();
     this._styles = "";
     this.cancelStyleChild();
     await unbind_template(this._renderer);
