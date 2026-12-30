@@ -191,6 +191,9 @@ The outer patch finds the Overview View in `/views` and wraps its `/strategy`, k
 
 #### Filter Maintenance on Home and on the page it opens
 
+!!! info
+    `maintenance_hidden_entities`, `climate_hidden_entities`, and `light_hidden_entities`, as well as `hidden_entities` of the `type: home-summary` card, are available in Home Assistant 2027.1.0 and above.
+
 Home Assistant's `home` strategy accepts a separate hidden-entity list for each supported summary. The strategy passes each list to its matching Home Summary card as `hidden_entities`, so UIX only needs to populate the native strategy input.
 
 The current Home strategy lists are `maintenance_hidden_entities`, `climate_hidden_entities`, and `light_hidden_entities`. Use an [Entities Spark](entities.md) for each list you want to generate. The same approach works for a manually configured `type: home-summary` card: set that card's `hidden_entities` directly.
