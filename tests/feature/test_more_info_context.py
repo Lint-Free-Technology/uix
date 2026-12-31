@@ -94,6 +94,56 @@ def _load_context(page: Page) -> None:
     page.add_script_tag(content=_context_script())
 
 
+def test_hass_facade_survives_legacy_row_handoff(page: Page) -> None:
+    _load_context(page)
+    result = page.evaluate(
+        """async () => {
+          let reads = 0;
+          const inherited = {callService: (domain, service) => `${domain}.${service}`};
+          const base = Object.assign(Object.create(inherited), {
+            localize: key => `localized:${key}`,
+            formatEntityName: (_state, parts) => parts ? parts.map(part => part.type).join(' ') : 'default',
+          });
+          Object.defineProperty(base, 'states', {configurable: true, enumerable: true, get() { reads++; return {original: true}; }});
+          Object.defineProperty(base, 'lazy', {configurable: true, enumerable: true, get() { reads++; return 'lazy value'; }});
+          const outer = document.createElement('ha-more-info-info');
+          const inner = document.createElement('ha-more-info-info');
+          outer.hass = base;
+          document.body.append(outer, inner);
+          const rules = (...entries) => ({entity_name: {rules: entries.map(([request, use]) => ({when: {request}, use: [use]}))}});
+          window.applyDirectContext(outer, rules(['default', 'device'], [['entity'], 'floor']), 'card');
+          inner.hass = Object.defineProperties({}, Object.getOwnPropertyDescriptors(outer.hass));
+          window.applyDirectContext(inner, rules([['device', 'entity'], 'entity'], ['default', 'entity']), 'card');
+          const scoped = inner.hass;
+          const handed = Object.defineProperties({}, {
+            ...Object.getOwnPropertyDescriptors(scoped),
+            states: {value: {fixed: true}, enumerable: true, writable: true, configurable: true},
+          });
+          const beforeRead = reads;
+          return {
+            beforeRead, localize: handed.localize('key'), service: handed.callService('light', 'turn_on'),
+            states: handed.states, lazy: handed.lazy, afterRead: reads,
+            defaultName: handed.formatEntityName({}),
+            innerName: handed.formatEntityName({}, [{type: 'device'}, {type: 'entity'}]),
+            originalName: base.formatEntityName({}),
+            lazyGetterPreserved: Object.getOwnPropertyDescriptor(handed, 'lazy').get === Object.getOwnPropertyDescriptor(base, 'lazy').get,
+          };
+        }"""
+    )
+    assert result == {
+        "beforeRead": 0,
+        "localize": "localized:key",
+        "service": "light.turn_on",
+        "states": {"fixed": True},
+        "lazy": "lazy value",
+        "afterRead": 1,
+        "defaultName": "entity",
+        "innerName": "entity",
+        "originalName": "default",
+        "lazyGetterPreserved": True,
+    }
+
+
 def test_relative_time_context_matches_inherited_and_explicit_styles(page: Page) -> None:
     _load_context(page)
     result = page.evaluate(

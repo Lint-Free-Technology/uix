@@ -64,6 +64,7 @@ const themeContextTargets = new WeakMap<Uix, Set<HTMLElement>>();
 const themeContextHosts = new WeakMap<Uix, HTMLElement>();
 const themeContextObservers = new WeakMap<Uix, { update: (bindings: any[]) => void; stop: () => void }>();
 const facadeInfo = new WeakMap<object, { base: any; scopes: UixContextScope[] }>();
+const facadeInfoKey = Symbol("uixHassFacade");
 const facadeCache = new WeakMap<object, WeakMap<UixContextScope, any>>();
 
 function contextError(message: string, value?: unknown): void {
@@ -305,7 +306,7 @@ function formatContextEntityName(base: any, scopes: UixContextScope[], stateObj:
 function facadeFor(hass: any, scope: UixContextScope): any {
   if (!hass || typeof hass !== "object" || !scopeHasRules(scope)) return hass;
 
-  const prior = facadeInfo.get(hass);
+  const prior = facadeInfo.get(hass) ?? hass[facadeInfoKey];
   if (prior?.scopes.includes(scope)) return hass;
 
   let cached = facadeCache.get(hass)?.get(scope);
@@ -313,10 +314,32 @@ function facadeFor(hass: any, scope: UixContextScope): any {
 
   const base = prior?.base ?? hass;
   const scopes = [...(prior?.scopes ?? []), scope];
-  const facade = Object.create(hass);
-  facade.formatEntityName = (stateObj: unknown, name?: unknown, options?: unknown) => {
-    return formatContextEntityName(base, scopes, stateObj, name, options);
-  };
+  // HA copies own descriptors when handing hass to legacy rows. Materialize
+  // inherited properties too, without evaluating lazy getters along the way.
+  const descriptors: PropertyDescriptorMap = {};
+  for (let source = hass; source && source !== Object.prototype; source = Object.getPrototypeOf(source)) {
+    for (const key of Reflect.ownKeys(source)) {
+      if (key !== "constructor" && !Object.prototype.hasOwnProperty.call(descriptors, key)) {
+        Object.defineProperty(descriptors, key, { value: Object.getOwnPropertyDescriptor(source, key), enumerable: true, configurable: true });
+      }
+    }
+  }
+  Object.defineProperty(descriptors, "formatEntityName", {
+    value: {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: (stateObj: unknown, name?: unknown, options?: unknown) => formatContextEntityName(base, scopes, stateObj, name, options),
+    },
+    enumerable: true,
+    configurable: true,
+  });
+  Object.defineProperty(descriptors, facadeInfoKey, {
+    value: { configurable: true, value: { base, scopes } },
+    enumerable: true,
+    configurable: true,
+  });
+  const facade = Object.create(Object.getPrototypeOf(hass), descriptors);
 
   facadeInfo.set(facade, { base, scopes });
   let byScope = facadeCache.get(hass);
@@ -335,7 +358,7 @@ function sameScopes(a: UixContextScope[], b: UixContextScope[]): boolean {
 function formattersFor(hass: any, scope: UixContextScope): Record<string, unknown> | undefined {
   if (!hass || typeof hass !== "object") return undefined;
 
-  const prior = facadeInfo.get(hass);
+  const prior = facadeInfo.get(hass) ?? hass[facadeInfoKey];
   const base = prior?.base ?? hass;
   const scopes = prior?.scopes.includes(scope)
     ? prior.scopes
