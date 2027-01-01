@@ -1,6 +1,9 @@
+// The test intentionally exercises private editor methods through the registered custom element.
+type ForgeEditorTestElement = HTMLElement & Record<string, any>;
+
 function inspectForgeEditor(source) {
   var _a;
-  const coordinator = window.uixCoordinator;
+  const coordinator = (window as any).uixCoordinator;
   const originalFoundries = coordinator._foundries;
   coordinator._foundries = {
     card_tile_base: { forge: { mold: "card" }, element: { type: "tile", name: "Foundry name" } },
@@ -15,13 +18,13 @@ function inspectForgeEditor(source) {
   };
   const emitted = [];
   const makeEditor = () => {
-    const editor = document.createElement("uix-forge-editor");
-    editor.hass = document.querySelector("home-assistant").hass;
+    const editor = document.createElement("uix-forge-editor") as ForgeEditorTestElement;
+    editor.hass = (document.querySelector("home-assistant") as any).hass;
     return editor;
   };
   try {
     const editor = makeEditor();
-    editor.addEventListener("config-changed", (event) => emitted.push(event.detail.config));
+    editor.addEventListener("config-changed", (event) => emitted.push((event as CustomEvent).detail.config));
     editor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" }, element_base: { type: "tile", entity: "light.kitchen" }, element: { name: "Kitchen" } });
     const options = editor._foundryOptions();
     editor._selectFoundry({ detail: { value: "compatible" } });
@@ -45,7 +48,7 @@ function inspectForgeEditor(source) {
     const anchoredEditor = makeEditor();
     let anchoredConfig;
     anchoredEditor.addEventListener("config-changed", (event) => {
-      anchoredConfig = event.detail.config;
+      anchoredConfig = (event as CustomEvent).detail.config;
     });
     anchoredEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" } });
     anchoredEditor._selectFoundry({ detail: { value: "compatible" } });
@@ -54,7 +57,7 @@ function inspectForgeEditor(source) {
     const entityEditor = makeEditor();
     let entityConfig;
     entityEditor.addEventListener("config-changed", (event) => {
-      entityConfig = event.detail.config;
+      entityConfig = (event as CustomEvent).detail.config;
     });
     entityEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card", hidden: "{{ config.entity }}" } });
     const usesGlobalForgeEntity = entityEditor._usesGlobalForgeEntity();
@@ -85,8 +88,8 @@ function inspectForgeEditor(source) {
     const updateTemplateEditor = makeEditor();
     let templateUpdateConfig;
     updateTemplateEditor.addEventListener("config-changed", (event) => {
-      templateUpdateConfig = event.detail.config;
-      updateTemplateEditor.setConfig(event.detail.config);
+      templateUpdateConfig = (event as CustomEvent).detail.config;
+      updateTemplateEditor.setConfig((event as CustomEvent).detail.config);
     });
     updateTemplateEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" }, element_base: { type: "tile" }, element: { name: "Original" } });
     updateTemplateEditor._openTemplateEditor(["name"]);
@@ -125,7 +128,7 @@ function inspectForgeEditor(source) {
     const disabledEditor = makeEditor();
     let disabledConfig;
     disabledEditor.addEventListener("config-changed", (event) => {
-      disabledConfig = event.detail.config;
+      disabledConfig = (event as CustomEvent).detail.config;
     });
     disabledEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" }, foundry: "compatible", element_base: { type: "tile" }, element: { icon: "mdi:one" }, element_disabled_paths: [["name"]] });
     disabledEditor._editingPath = ["icon"];
@@ -135,7 +138,7 @@ function inspectForgeEditor(source) {
     const orphanDisabledEditor = makeEditor();
     let orphanDisabledConfig;
     orphanDisabledEditor.addEventListener("config-changed", (event) => {
-      orphanDisabledConfig = event.detail.config;
+      orphanDisabledConfig = (event as CustomEvent).detail.config;
     });
     orphanDisabledEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" }, foundry: "compatible", element_base: { type: "tile" }, element_disabled_paths: [["name"]] });
     orphanDisabledEditor._selectFoundry({ detail: { value: void 0 } });
@@ -146,7 +149,7 @@ function inspectForgeEditor(source) {
     const dotPathEditor = makeEditor();
     let dotPathConfig;
     dotPathEditor.addEventListener("config-changed", (event) => {
-      dotPathConfig = event.detail.config;
+      dotPathConfig = (event as CustomEvent).detail.config;
     });
     dotPathEditor.setConfig({ type: "custom:uix-forge", forge: { mold: "card" }, element_base: { type: "tile", variables: { "room.label": "Kitchen" } } });
     const dotOption = dotPathEditor._templateOptions().find((option) => option.label === "variables.room.label");
