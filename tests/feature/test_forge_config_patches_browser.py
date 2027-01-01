@@ -105,3 +105,84 @@ def test_config_spark_wraps_generated_cards_in_every_cards_list(config_transform
     assert sidebar_cards[0]["element_base"] == {"type": "home-summary", "summary": "maintenance"}
     assert result["noMatch"] == {"cards": [{"type": "tile"}]}
     assert "forge.mold must be card" in result["wrongMold"]
+
+
+def test_config_builder_strips_nested_marker_on_initial_assignment(config_transforms):
+    result = config_transforms.evaluate("""async () => {
+      const {UixForgeConfigBuilder, UIX_FORGE_NESTED_TEMPLATE_MARKER: marker} = UixConfigTransforms;
+      const builder = new UixForgeConfigBuilder(() => {});
+      builder.config = {plain: 'value', withMarker: `a${marker}b`, nested: {list: [`x${marker}y`, 'z']}};
+      const opaque = new UixForgeConfigBuilder(() => {});
+      opaque.config = {generated: '{{ forge_result }}'};
+      const ready = opaque.configIsReady().then(() => true);
+      opaque.nested = {keys: ['generated'], value: {content: "{{ states('sensor.kitchen') }}"}, opaque: true};
+      return {config: builder._config, opaqueReady: await ready};
+    }""")
+    assert result["config"]["plain"] == "value"
+    assert result["config"]["withMarker"] == "ab"
+    assert result["config"]["nested"]["list"] == ["xy", "z"]
+    assert result["opaqueReady"] is True
+
+
+def test_layered_element_composition_preserves_base_and_disabled_source(config_transforms):
+    result = config_transforms.evaluate("""() => {
+      const base = {type: 'tile', name: '{{ card_owned_name }}', entities: ['light.base'], tap_action: {action: 'toggle', navigation_path: '/base', confirmation: {text: 'Base'}}, metadata: {retained: true}, uix: {style: {'ha-card': 'color: red;', '.base': 'display: block;'}, theme: 'base'}};
+      const values = {entities: [], tap_action: {action: 'more-info', navigation_path: null, confirmation: {text: 'Override'}}, metadata: {generated: true}, new_branch: {item: true}, uix: {style: {'ha-card': 'color: blue;', '.overlay': 'opacity: 1;'}, theme: 'overlay'}};
+      const result = UixConfigTransforms.composeLayeredElementConfig(base, values, [['tap_action', 'action'], ['new_branch']], new Set([JSON.stringify(['metadata'])]));
+      return {result, base, values};
+    }""")
+    assert result["result"] == {
+        "type": "tile", "name": "{{ card_owned_name }}", "entities": [],
+        "tap_action": {"action": "toggle", "navigation_path": None, "confirmation": {"text": "Override"}},
+        "metadata": {"generated": True},
+        "uix": {"style": {"ha-card": "color: blue;", ".base": "display: block;", ".overlay": "opacity: 1;"}, "theme": "overlay"},
+    }
+    assert result["base"]["name"] == "{{ card_owned_name }}"
+    assert result["values"]["tap_action"]["action"] == "more-info"
+
+
+def test_foundry_sparks_not_duplicated(config_transforms):
+    config_transforms.wait_for_function("() => !!customElements.get('uix-forge')", timeout=15000)
+    result = config_transforms.evaluate("""() => {
+      const {_resolveFoundryAnchor, _resolveFoundryConfig} = UixConfigTransforms;
+      const foundries = {
+        'cover-tile': {forge: {mold: 'card', sparks: [{type: 'button', icon: 'mdi:arrow-down'}, {type: 'button', icon: 'mdi:arrow-up'}]}, element: {type: 'tile'}},
+        inherited_tile: {foundry: 'cover-tile'},
+      };
+      const config = {foundry: 'cover-tile', element: {entity: 'cover.test'}, element_base: {type: 'tile', entity: 'cover.test'}};
+      const resolved = _resolveFoundryConfig(config, foundries);
+      const forge = document.createElement('uix-forge');
+      forge.config = config;
+      const preparedOverlay = forge._prepareLayeredOverlay(resolved.element, resolved.elementBase, resolved.hasElementBase, resolved.foundryElementType, resolved.hasFoundryElementType);
+      const foundryNativeBase = _resolveFoundryConfig({foundry: 'native-child'}, {'native-base': {forge: {mold: 'card'}, element_base: {type: 'markdown', content: "{{ states('sensor.title') }}"}}, 'native-child': {foundry: 'native-base'}});
+      const globalNativeBase = _resolveFoundryConfig({forge: {mold: 'card'}}, {global: {element_base: {type: 'markdown', content: "{{ states('sensor.global_title') }}"}}});
+      let foundryDisabledPathsError;
+      try { _resolveFoundryConfig({foundry: 'invalid'}, {invalid: {element_disabled_paths: [['title']]}}); } catch (error) { foundryDisabledPathsError = error.message; }
+      return JSON.parse(JSON.stringify({resolved, stub: customElements.get('uix-forge').getStubConfig(), preparedOverlay, foundryNativeBase, globalNativeBase, foundryDisabledPathsError,
+        foundryAnchor: _resolveFoundryAnchor('inherited_tile', foundries), invalidFoundryAnchor: _resolveFoundryAnchor('invalid_type', {invalid_type: {element: {type: null}}})}));
+    }""")
+    resolved = result["resolved"]
+    assert [spark["icon"] for spark in resolved["forge"]["sparks"]] == ["mdi:arrow-down", "mdi:arrow-up"]
+    assert resolved["elementBase"] == {"type": "tile", "entity": "cover.test"}
+    assert resolved["hasElementBase"] is True
+    assert resolved["foundryElementType"] == "tile"
+    assert resolved["hasFoundryElementType"] is True
+    assert result["stub"] == {"type": "custom:uix-forge", "forge": {"mold": "card"}}
+    assert result["preparedOverlay"] == {"entity": "cover.test"}
+    assert result["foundryNativeBase"]["elementBase"] == {"type": "markdown", "content": "{{ states('sensor.title') }}"}
+    assert result["foundryNativeBase"]["hasElementBase"] is True
+    assert result["globalNativeBase"]["elementBase"] == {"type": "markdown", "content": "{{ states('sensor.global_title') }}"}
+    assert result["globalNativeBase"]["hasElementBase"] is True
+    assert result["foundryDisabledPathsError"] == "uix-forge: foundry 'invalid' cannot set element_disabled_paths"
+    assert result["foundryAnchor"] == {"mold": "card", "type": "tile"}
+    assert result["invalidFoundryAnchor"] == {"hasInvalidElementType": True}
+    source = (ROOT / "src/forge/uix-forge.ts").read_text()
+    assert "badge.type === UIX_FORGE_TYPE" in source and "type: UIX_FORGE_TYPE" in source
+
+
+def test_global_mold_foundry_overrides_global_foundry(config_transforms):
+    resolved = config_transforms.evaluate("""() => UixConfigTransforms._resolveFoundryConfig(
+      {forge: {mold: 'card'}, element: {type: 'tile'}},
+      {global: {forge: {uix: {style: {'.': 'global'}}}}, global_card: {forge: {uix: {style: {'.': 'global_card'}}}}}
+    )""")
+    assert resolved["forge"]["uix"]["style"]["."] == "global_card"

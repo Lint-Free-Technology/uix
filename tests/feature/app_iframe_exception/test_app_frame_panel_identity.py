@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[3]
 HASS_TS_PATH = REPO_ROOT / "src" / "helpers" / "hass.ts"
 
 

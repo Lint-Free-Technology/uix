@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from ha_testcontainer.visual.scenario_runner import clear_scenario, push_scenario
+from ha_testcontainer.visual.scenario_runner import clear_scenario, push_scenario, reset_theme, set_theme
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -30,6 +30,24 @@ def test_dashboard_panel_context_follows_real_navigation(ha, ha_page, ha_url, ha
         assert values["path"].strip("'\"") == f"{ha_lovelace_url_path}/{scenario['view_path']}"
         assert values["view"].strip("'\"") == scenario["view_path"]
     finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+def test_dashboard_panel_context_tracks_global_theme(ha, ha_page, ha_url, ha_lovelace_url_path):
+    scenario = {"id": "panel_context_theme", "view_path": "panel-context-theme", "card": {
+        "type": "entities", "entities": ["light.bed_light"],
+        "uix": {"style": "ha-card { --test-panel-theme: '{{ panel.globalTheme }}'; }"},
+    }}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        card = ha_page.locator("hui-entities-card ha-card").first
+        card.wait_for(timeout=15000)
+        set_theme(ha, "uix-custom-panel-theme")
+        ha_page.wait_for_function("el => getComputedStyle(el).getPropertyValue('--test-panel-theme').includes('uix-custom-panel-theme')", arg=card.element_handle(), timeout=15000)
+        assert card.evaluate("el => getComputedStyle(el).getPropertyValue('--test-panel-theme').trim()").strip("'\"") == "uix-custom-panel-theme"
+    finally:
+        reset_theme(ha)
         clear_scenario(ha, ha_lovelace_url_path)
 
 
