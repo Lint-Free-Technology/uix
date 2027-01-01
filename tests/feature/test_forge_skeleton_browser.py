@@ -13,34 +13,35 @@ def test_forge_releases_skeleton_after_template_result(ha, ha_page, ha_url, ha_l
     elif mold in {"badge", "badge_as_card"}:
         element["type"] = "entity"
     config = {"type": "custom:uix-forge", "forge": {"mold": mold, "hidden": hidden}, "element": element}
-    scenario = {"id": "forge_skeleton_real", "view_path": "forge-skeleton-real"}
-    if mold in {"badge", "card_as_badge", "row_as_badge"}:
-        scenario["dashboard"] = {"views": [{"type": "sections", "path": "forge-skeleton-real", "title": "Skeleton", "badges": [config]}]}
-    else:
-        scenario["card"] = config
-    push_scenario(ha, ha_lovelace_url_path, scenario)
+    ha_page.goto(f"{ha_url}/home")
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready && document.querySelector('home-assistant')?.hass?.connection && customElements.get('uix-forge') && customElements.get('ha-skeleton-overlay') && customElements.get('ha-skeleton')", timeout=15000)
+    ha_page.evaluate("""config => {
+      const connection = document.querySelector('home-assistant').hass.connection;
+      const subscribe = connection.subscribeMessage.bind(connection);
+      window.uixSkeletonPending = [];
+      connection.subscribeMessage = (callback, message, ...args) => {
+        if (message.type !== 'render_template' || !message.template?.includes('uix_skeleton_probe')) {
+          return subscribe(callback, message, ...args);
+        }
+        return subscribe(result => window.uixSkeletonPending.push(() => callback(result)), message, ...args);
+      };
+      const overlay = document.createElement('ha-skeleton-overlay');
+      overlay.id = 'uix-skeleton-test-overlay';
+      const forge = document.createElement('uix-forge');
+      forge.hass = document.querySelector('home-assistant').hass;
+      overlay.appendChild(forge);
+      document.body.appendChild(overlay);
+      forge.setConfig(config);
+    }""", config)
+    forge = ha_page.locator("#uix-skeleton-test-overlay uix-forge")
     try:
-        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
-        ha_page.wait_for_function("() => window.uixCoordinator?.ready && document.querySelector('home-assistant')?.hass?.connection", timeout=15000)
-        ha_page.evaluate("""() => {
-          const connection = document.querySelector('home-assistant').hass.connection;
-          const subscribe = connection.subscribeMessage.bind(connection);
-          window.uixSkeletonPending = [];
-          connection.subscribeMessage = (callback, message, ...args) => {
-            if (message.type !== 'render_template' || !message.template?.includes('uix_skeleton_probe')) {
-              return subscribe(callback, message, ...args);
-            }
-            return subscribe(result => window.uixSkeletonPending.push(() => callback(result)), message, ...args);
-          };
-          history.pushState(null, '', '/'+ window.location.pathname.split('/')[1] + '/forge-skeleton-real');
-          window.dispatchEvent(new Event('location-changed'));
-        }""")
-        forge = ha_page.locator("uix-forge").first
-        forge.wait_for(state="attached", timeout=15000)
         ha_page.wait_for_function("() => window.uixSkeletonPending.length > 0", timeout=15000)
+        ha_page.wait_for_function("el => !el.templatesReady", arg=forge.element_handle(), timeout=15000)
         if mold == "card" and not hidden:
             lifecycle = forge.evaluate("""el => {
               const wrapper = el.parentElement;
+              window.skeletonEvents = [];
+              el.addEventListener('skeleton-loading', event => window.skeletonEvents.push({loading: event.detail.loading, bubbles: event.bubbles, composed: event.composed}));
               const before = wrapper._loadingSources.has(el);
               el.remove();
               const detached = wrapper._loadingSources.has(el);
@@ -49,15 +50,22 @@ def test_forge_releases_skeleton_after_template_result(ha, ha_page, ha_url, ha_l
               return {before, detached, reconnected};
             }""")
             assert lifecycle == {"before": True, "detached": False, "reconnected": True}
-        assert forge.evaluate("el => el.isSkeletonLoading") is (not hidden)
+        state = forge.evaluate("""el => ({loading: el.isSkeletonLoading, templatesReady: el.templatesReady,
+          initializationFailed: el._initializationFailed, skeletonRegistered: !!customElements.get('ha-skeleton'),
+          wrapperHidden: !!el.forgedElement?.hidden, moldHidden: el.mold?.hidden(), configHidden: el.forgeConfig?.hidden})""")
+        assert state["loading"] is (not hidden), state
         assert forge.evaluate("el => el.hidden") is hidden
         ha_page.evaluate("window.uixSkeletonPending.splice(0).forEach(release => release())")
         ha_page.wait_for_function("el => el.templatesReady && !el.isSkeletonLoading", arg=forge.element_handle(), timeout=15000)
         assert forge.evaluate("el => !!el.forgedElement") is True
         if mold == "card" and not hidden:
             ha_page.wait_for_function("el => !el.parentElement._loadingSources.has(el)", arg=forge.element_handle(), timeout=15000)
+            assert ha_page.evaluate("window.skeletonEvents") == [
+                {"loading": True, "bubbles": True, "composed": True},
+                {"loading": False, "bubbles": True, "composed": True},
+            ]
     finally:
-        clear_scenario(ha, ha_lovelace_url_path)
+        ha_page.evaluate("document.getElementById('uix-skeleton-test-overlay')?.remove()")
 
 
 @pytest.mark.parametrize(("grid", "expected"), [
@@ -194,7 +202,7 @@ def test_invalid_foundry_or_layered_config_releases_loading(ha, ha_page, ha_url,
         forge = ha_page.locator("uix-forge").first
         forge.wait_for(state="attached", timeout=15000)
         ha_page.wait_for_function("el => el.templatesReady", arg=forge.element_handle(), timeout=15000)
-        result = forge.evaluate("""(el, args) => {
+        result = forge.evaluate("""async (el, args) => {
           const config = args.failure === 'foundry'
             ? {type: 'custom:uix-forge', foundry: 'uix_missing_foundry'}
             : {type: 'custom:uix-forge', forge: {mold: 'card'}, element_base: {name: 'missing type'}, element: {name: 'override'}};
@@ -203,12 +211,134 @@ def test_invalid_foundry_or_layered_config_releases_loading(ha, ha_page, ha_url,
             if (args.operation === 'setConfig') el.setConfig(config);
             else { el.config = config; el.refreshForgeTemplates(); }
           } catch (e) { message = e.message; }
-          return {message, failed: el._initializationFailed, inflight: el._refreshForgeTemplatesInFlight, hidden: el.hidden, loading: el.isSkeletonLoading};
+          await el.updateComplete;
+          return {message, failed: el._initializationFailed, inflight: el._refreshForgeTemplatesInFlight, hidden: el.hidden, loading: el.isSkeletonLoading,
+            wrapperLoading: el.parentElement?._loadingSources?.has(el) ?? false};
         }""", {"operation": operation, "failure": failure})
         assert error.lower() in result["message"].lower()
         assert result["failed"] is True
         assert result["inflight"] is False
         assert result["hidden"] is True
         assert result["loading"] is False
+        assert result["wrapperLoading"] is False
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+def test_row_mold_does_not_offer_skeleton_while_loading(ha, ha_page, ha_url, ha_lovelace_url_path):
+    scenario = {"id": "forge_row_skeleton", "view_path": "forge-row-skeleton", "card": {
+        "type": "entities", "entities": [{"type": "custom:uix-forge", "forge": {"mold": "row"}, "element": {"entity": "light.bed_light"}}],
+    }}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady && !!el.forgedElement", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""el => {
+          el.templatesReady = false;
+          const result = {mold: el.mold.type, loading: el.isSkeletonLoading, hidden: el.hidden};
+          el.templatesReady = true;
+          return result;
+        }""")
+        assert result == {"mold": "row", "loading": False, "hidden": True}
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+@pytest.mark.parametrize("mold", ["card", "badge", "badge_as_card", "row_as_card", "card_as_badge", "row_as_badge"])
+def test_forge_refresh_keeps_existing_element_and_respects_visibility(ha, ha_page, ha_url, ha_lovelace_url_path, mold):
+    element = {"entity": "light.bed_light"}
+    if mold in {"card", "card_as_badge"}:
+        element["type"] = "tile"
+    elif mold in {"badge", "badge_as_card"}:
+        element["type"] = "entity"
+    config = {"type": "custom:uix-forge", "forge": {"mold": mold}, "element": element}
+    scenario = {"id": "forge_existing_element", "view_path": "forge-existing-element"}
+    if mold in {"badge", "card_as_badge", "row_as_badge"}:
+        scenario["dashboard"] = {"views": [{"type": "sections", "path": "forge-existing-element", "title": "Forge", "badges": [config]}]}
+    else:
+        scenario["card"] = config
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady && !!el.forgedElement", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""el => {
+          const wrapper = el.forgedElement;
+          const originalConfig = el.forgeConfig;
+          el.templatesReady = false;
+          const loading = el.isSkeletonLoading;
+          const retained = el.render().values.includes(wrapper);
+          wrapper.hidden = true;
+          const hiddenElement = el.isSkeletonLoading;
+          wrapper.hidden = false;
+          el.forgeConfig = {...originalConfig, hidden: '{{ unresolved }}'};
+          const unresolvedHidden = el.isSkeletonLoading;
+          el.forgeConfig = originalConfig;
+          el.templatesReady = true;
+          return {loading, retained, hiddenElement, unresolvedHidden};
+        }""")
+        assert result == {"loading": True, "retained": True, "hiddenElement": False, "unresolvedHidden": False}
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+def test_deferred_foundry_failure_hides_forge_after_mold_is_created(ha_page, ha_url, ha_lovelace_url_path):
+    ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready && customElements.get('uix-forge')", timeout=15000)
+    result = ha_page.evaluate("""() => {
+      const coordinator = window.uixCoordinator;
+      const foundries = coordinator._foundries;
+      const ready = coordinator.ready;
+      const el = document.createElement('uix-forge');
+      try {
+        coordinator._foundries = {};
+        coordinator.ready = false;
+        el.setConfig({type: 'custom:uix-forge', foundry: 'uix-delayed-foundry', entities: {not: 'an array'}});
+        const pending = !el.mold;
+        document.body.appendChild(el);
+        coordinator._foundries = {'uix-delayed-foundry': {forge: {mold: 'card'}, element: {type: 'tile', entity: 'light.bed_light'}}};
+        coordinator.ready = true;
+        window.dispatchEvent(new Event('uix-foundries-updated'));
+        return {pending, hasMold: !!el.mold, failed: el._initializationFailed, hidden: el.hidden, loading: el.isSkeletonLoading};
+      } finally {
+        el.remove();
+        coordinator._foundries = foundries;
+        coordinator.ready = ready;
+      }
+    }""")
+    assert result == {"pending": True, "hasMold": True, "failed": True, "hidden": True, "loading": False}
+
+
+def test_forge_skeleton_falls_back_when_unavailable_or_initialization_failed(ha, ha_page, ha_url, ha_lovelace_url_path):
+    scenario = {"id": "forge_skeleton_unavailable", "view_path": "forge-skeleton-unavailable", "card": {
+        "type": "custom:uix-forge", "forge": {"mold": "card"}, "element": {"type": "tile", "entity": "light.bed_light"},
+    }}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady && !!el.forgedElement", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""el => {
+          const get = customElements.get;
+          el.templatesReady = false;
+          const available = el.isSkeletonLoading;
+          try {
+            customElements.get = function(name) { return name === 'ha-skeleton' ? undefined : get.call(this, name); };
+            const unavailable = el.isSkeletonLoading;
+            el._initializationFailed = true;
+            customElements.get = get;
+            const failed = el.isSkeletonLoading;
+            return {available, unavailable, failed};
+          } finally {
+            customElements.get = get;
+            el._initializationFailed = false;
+            el.templatesReady = true;
+          }
+        }""")
+        assert result == {"available": True, "unavailable": False, "failed": False}
     finally:
         clear_scenario(ha, ha_lovelace_url_path)

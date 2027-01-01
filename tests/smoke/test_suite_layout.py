@@ -11,7 +11,6 @@ SEPARATE_RUNNERS = {
     "visual/test_scenarios.py",
 }
 LEGACY_NODE_HELPERS = {
-    "forge_skeleton_regression.cjs",
     "panel_context_frame_regression.cjs",
     "panel_context_hass_regression.cjs",
 }
