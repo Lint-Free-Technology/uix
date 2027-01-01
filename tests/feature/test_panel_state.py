@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -8,7 +7,6 @@ from ha_testcontainer.visual.scenario_runner import clear_scenario, push_scenari
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-PANEL_TS_PATH = REPO_ROOT / "src" / "helpers" / "panel.ts"
 
 
 def test_dashboard_panel_context_follows_real_navigation(ha, ha_page, ha_url, ha_lovelace_url_path):
@@ -88,145 +86,249 @@ def test_embedded_panel_context_follows_real_theme_updates(ha, ha_page, ha_url, 
         reset_theme(ha)
 
 
-def test_panel_context_uses_live_root_hass() -> None:
-    subprocess.run(
-        ["node", str(REPO_ROOT / "tests" / "feature" / "fixtures" / "legacy_node_regressions" / "panel_context_hass_regression.cjs")],
-        cwd=REPO_ROOT,
-        check=True,
-    )
 
 
-def test_panel_context_tracks_managed_frame_hass() -> None:
-    subprocess.run(
-        ["node", str(REPO_ROOT / "tests" / "feature" / "fixtures" / "legacy_node_regressions" / "panel_context_frame_regression.cjs")],
-        cwd=REPO_ROOT,
-        check=True,
-    )
+
+def test_panel_context_follows_real_profile_language_change(ha_page, ha_url):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/profile/localization')
+    language = ha_page.get_by_role('button', name='Language English')
+    language.wait_for(timeout=15000)
+    ha_page.add_script_tag(content=script)
+    ha_page.evaluate("window.dispatchEvent(new Event('uix-bootstrap'))")
+    ha_page.evaluate('UixPanelContextTest.getPanelState()')
+    initial = ha_page.evaluate("UixPanelContextTest.getKnownPanelState().panel.panelTitle")
+    changed = False
+    try:
+        language.click()
+        ha_page.get_by_role('textbox', name='Language').fill('Français')
+        ha_page.get_by_role('option', name='Français French').click()
+        changed = True
+        ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.language === 'fr'", timeout=15000)
+        ha_page.wait_for_function("initial => document.querySelector('home-assistant').hass.localize('panel.profile') !== initial", arg=initial, timeout=15000)
+        ha_page.wait_for_function("() => UixPanelContextTest.getKnownPanelState().panel.panelTitle === document.querySelector('home-assistant').hass.localize('panel.profile')", timeout=15000)
+        translated = ha_page.evaluate("UixPanelContextTest.getKnownPanelState().panel.panelTitle")
+        assert translated == 'Profil' and translated != initial
+    finally:
+        if changed:
+            ha_page.goto(f'{ha_url}/profile/localization')
+            ha_page.get_by_role('button', name='Langue Français').click()
+            ha_page.get_by_role('textbox', name='Langue').fill('English')
+            ha_page.get_by_role('option', name='English anglais', exact=True).click()
+            ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.language === 'en'", timeout=15000)
 
 
-def test_custom_panel_internal_route_matches_its_browser_root_path() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            (
-                "const fs = require('fs');"
-                "const esbuild = require('esbuild');"
-                "const source = fs.readFileSync(process.argv[1], 'utf8');"
-                "const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs' });"
-                "const panel = {"
-                "  panel: { component_name: 'custom', title: 'Generic' },"
-                "  route: { prefix: '/generic', path: 'dashboard' },"
-                "  narrow: true,"
-                "  hass: { themes: { theme: 'UIX Test' } }"
-                "};"
-                "global.window = {"
-                "  location: { pathname: '/generic', hash: '' },"
-                "  addEventListener: () => {},"
-                "};"
-                "global.location = global.window.location;"
-                "global.document = {};"
-                "let unresolved = false;"
-                "global.console = { groupCollapsed: () => { unresolved = true; }, log: () => {}, groupEnd: () => {} };"
-                "const moduleObj = { exports: {} };"
-                "const customRequire = (name) => {"
-                "  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => false, getCustomPanelName: () => '' };"
-                "  if (name === './selecttree') return { selectTree: async () => panel };"
-                "  throw new Error(`Unexpected module import: ${name}`);"
-                "};"
-                "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
-                "moduleObj.exports.getPanelState().then((state) => process.stdout.write(JSON.stringify({ state, unresolved })));"
-            ),
-            str(PANEL_TS_PATH),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-    )
-
-    result = json.loads(output)
-    assert result["unresolved"] is False
-    assert result["state"]["panel"]["fullUrlPath"] == "generic/dashboard"
-    assert result["state"]["panel"]["panelUrlPath"] == "generic"
-    assert result["state"]["panel"]["viewUrlPath"] == "dashboard"
-    assert result["state"]["panel"]["globalTheme"] == "UIX Test"
+def test_late_panel_context_cannot_overwrite_newer_state(ha_page, ha_url):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/profile/localization')
+    panel = ha_page.locator('ha-panel-profile').first
+    panel.wait_for(state='attached', timeout=15000)
+    ha_page.add_script_tag(content=script)
+    ha_page.evaluate("window.dispatchEvent(new Event('uix-bootstrap'))")
+    ha_page.evaluate('UixPanelContextTest.getPanelState()')
+    panel.evaluate("""el => {
+      const native = customElements.whenDefined;
+      window.panelRace = {el, native, originalPanel: el.panel, held: false};
+      customElements.whenDefined = function(name) {
+        const ready = native.call(this, name);
+        if (name === 'home-assistant' && !window.panelRace.held && new Error().stack.includes('hass_base_el')) {
+          window.panelRace.held = true;
+          return ready.then(value => new Promise(resolve => { window.panelRace.release = () => resolve(value); }));
+        }
+        return ready;
+      };
+      el.panel = {...el.panel, icon: 'mdi:old'};
+      window.dispatchEvent(new Event('location-changed'));
+      window.panelRace.old = UixPanelContextTest.getPanelState();
+    }""")
+    try:
+        ha_page.wait_for_function("() => !!window.panelRace.release", timeout=10000)
+        ha_page.evaluate("""() => {
+          window.panelRace.el.panel = {...window.panelRace.originalPanel, icon:'mdi:new'};
+          window.dispatchEvent(new Event('location-changed'));
+        }""")
+        ha_page.wait_for_function("() => UixPanelContextTest.getKnownPanelState().panel.panelIcon === 'mdi:new'", timeout=10000)
+        ha_page.evaluate("""() => {
+          window.panelRace.el.panel = {...window.panelRace.originalPanel, icon:'mdi:old'};
+          window.panelRace.release();
+        }""")
+        old = ha_page.evaluate("window.panelRace.old")
+        assert old['panel']['panelIcon'] == 'mdi:old'
+        assert ha_page.evaluate("UixPanelContextTest.getKnownPanelState().panel.panelIcon") == 'mdi:new'
+    finally:
+        ha_page.evaluate("""() => { const t=window.panelRace; if (t) { customElements.whenDefined=t.native; t.el.panel=t.originalPanel; t.release?.(); } }""")
 
 
-def test_loading_screen_is_not_used_as_initial_panel_context() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            r"""
-const fs = require('fs');
-const esbuild = require('esbuild');
-const source = fs.readFileSync(process.argv[1], 'utf8');
-const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs' });
-const loading = { localName: 'hass-loading-screen', hass: { themes: { theme: 'Test' } } };
-const panel = {
-  localName: 'ha-panel-lovelace',
-  panel: { component_name: 'lovelace', title: 'Dashboard' },
-  route: { prefix: '/dashboard-thuis', path: '/home' },
-  hass: { themes: { theme: 'Test' } },
-  shadowRoot: { querySelector: () => ({ config: { views: [{ path: 'home', title: 'Home' }] } }) },
-};
-global.window = { location: { pathname: '/dashboard-thuis/home', hash: '' }, addEventListener: () => {} };
-global.location = window.location;
-global.document = {};
-let elapsed = 0;
-global.setTimeout = (callback, delay) => { elapsed += delay; queueMicrotask(callback); };
-const moduleObj = { exports: {} };
-const customRequire = (name) => {
-  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => false, getCustomPanelName: () => '' };
-  if (name === './selecttree') return { selectTree: async () => elapsed < 2500 ? loading : panel };
-  throw new Error(`Unexpected module import: ${name}`);
-};
-new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);
-moduleObj.exports.getPanelState().then((state) => process.stdout.write(JSON.stringify({ state, elapsed })));
-""",
-            str(PANEL_TS_PATH),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-        timeout=10,
-    )
-
-    result = json.loads(output)
-    assert result["elapsed"] >= 2500
-    assert result["state"]["panel"]["panelUrlPath"] == "dashboard-thuis"
-    assert result["state"]["panel"]["fullUrlPath"] == "dashboard-thuis/home"
-    assert result["state"]["panel"]["viewTitle"] == "Home"
+def test_root_panel_context_tracks_real_view_theme_hash_and_ignores_state_updates(ha, ha_page, ha_url, ha_lovelace_url_path):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    scenario = {'id': 'panel_context_details', 'view_path': 'panel-details', 'dashboard': {'views': [
+        {'title': 'Kitchen', 'path': 'panel-details', 'theme': 'uix-custom-panel-theme', 'type': 'sections', 'sections': []},
+        {'title': 'Lounge', 'path': 'panel-lounge', 'type': 'sections', 'sections': []},
+    ]}}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/panel-details#details")
+        ha_page.locator('hui-root').first.wait_for(state='attached', timeout=15000)
+        ha_page.add_script_tag(content=script)
+        ha_page.evaluate("window.dispatchEvent(new Event('uix-bootstrap'))")
+        state = ha_page.evaluate('UixPanelContextTest.getPanelState()')
+        assert state['hash'] == 'details'
+        assert state['panel']['viewTitle'] == 'Kitchen'
+        assert state['panel']['theme'] == 'uix-custom-panel-theme'
+        assert state['panel']['fullUrlPath'] == f'{ha_lovelace_url_path}/panel-details'
+        ha_page.evaluate("""() => {
+          window.panelStateUpdates = 0;
+          document.addEventListener('uix-update', event => {if (event.detail?.variablesChanged) window.panelStateUpdates++;});
+        }""")
+        assert ha.api('POST', 'services/input_boolean/turn_on', json={'entity_id': 'input_boolean.test_boolean'}).ok
+        ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.states['input_boolean.test_boolean']?.state === 'on'", timeout=15000)
+        ha_page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert ha_page.evaluate('window.panelStateUpdates') == 0
+        ha_page.evaluate("""path => {history.pushState(null, '', path); window.dispatchEvent(new Event('location-changed'));}""", f'/{ha_lovelace_url_path}/panel-lounge')
+        ha_page.wait_for_function("() => UixPanelContextTest.getKnownPanelState().panel.viewTitle === 'Lounge'", timeout=15000)
+        assert ha_page.evaluate('UixPanelContextTest.getKnownPanelState().panel.fullUrlPath') == f'{ha_lovelace_url_path}/panel-lounge'
+    finally:
+        ha.api('POST', 'services/input_boolean/turn_off', json={'entity_id': 'input_boolean.test_boolean'})
+        clear_scenario(ha, ha_lovelace_url_path)
 
 
-def test_route_less_embedded_custom_panel_still_resolves() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            r"""
-const fs = require('fs');
-const esbuild = require('esbuild');
-const source = fs.readFileSync(process.argv[1], 'utf8');
-const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs' });
-const panel = { localName: 'my-custom-panel', hass: { themes: { theme: 'Test' } } };
-global.window = { location: { pathname: '/custom', hash: '' }, addEventListener: () => {} };
-global.location = window.location;
-global.document = {};
-const moduleObj = { exports: {} };
-const customRequire = (name) => {
-  if (name === './hass') return { hass: async () => panel.hass, isEmbeddedPanel: () => true, getCustomPanelName: () => 'my-custom-panel' };
-  if (name === './selecttree') return { selectTree: async (_document, selector) => selector === 'my-custom-panel' ? panel : null };
-  throw new Error(`Unexpected module import: ${name}`);
-};
-new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);
-moduleObj.exports.getPanelState().then((state) => process.stdout.write(JSON.stringify(state)));
-""",
-            str(PANEL_TS_PATH),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-        timeout=10,
-    )
+def test_embedded_panel_context_follows_real_localizer_without_mutating_frame_root(ha_page, ha_url):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/profile/localization')
+    ha_page.get_by_role('button', name='Language English').click()
+    ha_page.get_by_role('textbox', name='Language').fill('Français')
+    ha_page.get_by_role('option', name='Français French').click()
+    changed = True
+    try:
+        ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.language === 'fr' && document.querySelector('home-assistant').hass.localize('panel.profile') === 'Profil'", timeout=15000)
+        ha_page.evaluate("window.testFrenchLocalize = document.querySelector('home-assistant').hass.localize")
+        ha_page.get_by_role('button', name='Langue Français').click()
+        ha_page.get_by_role('textbox', name='Langue').fill('English')
+        ha_page.get_by_role('option').first.click(timeout=10000)
+        ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.language === 'en' && document.querySelector('home-assistant').hass.localize('panel.profile') === 'Profile'", timeout=15000)
+        changed = False
+        ha_page.evaluate("""() => {
+          window.uixCoordinator.setStyleFramePanelsOverride(true);
+          history.pushState(null, '', '/test-custom-panel');
+          window.dispatchEvent(new Event('location-changed'));
+        }""")
+        handle = ha_page.locator('ha-panel-custom iframe').first.element_handle(timeout=15000)
+        ha_page.wait_for_function("frame => !!frame.contentWindow?.uixFrameOptions?.hass && !!frame.contentDocument?.querySelector('test-custom-panel')", arg=handle, timeout=15000)
+        frame = handle.content_frame()
+        frame.add_script_tag(content=script)
+        frame.evaluate("""() => {
+          const root = document.querySelector('test-custom-panel');
+          window.originalPanel = root.panel;
+          window.originalRootHass = root.hass;
+          root.panel = {...root.panel, url_path:'profile', title:'Profile'};
+          window.dispatchEvent(new Event('uix-bootstrap'));
+        }""")
+        initial = frame.evaluate('UixPanelContextTest.getPanelState()')
+        assert initial['panel']['panelTitle'] == 'Profile'
+        frame.evaluate("""() => {
+          window.uixFrameOptions.hass = {...window.uixFrameOptions.hass, localize: parent.testFrenchLocalize};
+          window.dispatchEvent(new Event('uix-frame-context-update'));
+        }""")
+        frame.wait_for_function("() => UixPanelContextTest.getKnownPanelState().panel.panelTitle === 'Profil'", timeout=15000)
+        assert frame.evaluate("document.querySelector('test-custom-panel').hass === window.originalRootHass") is True
+    finally:
+        if changed:
+            ha_page.goto(f'{ha_url}/profile/localization')
+            ha_page.get_by_role('button', name='Langue Français').click()
+            ha_page.get_by_role('textbox', name='Langue').fill('English')
+            ha_page.get_by_role('option', name='English anglais', exact=True).click()
+            ha_page.wait_for_function("() => document.querySelector('home-assistant').hass.language === 'en'", timeout=15000)
 
-    state = json.loads(output)
-    assert state["panel"]["fullUrlPath"] == ""
-    assert state["panel"]["globalTheme"] == "Test"
+
+def test_custom_panel_root_path_matches_its_internal_route_in_browser(ha_page, ha_url):
+    warnings = []
+    ha_page.on('console', lambda message: warnings.append(message.text))
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/test-custom-panel')
+    panel = ha_page.locator('ha-panel-custom').first
+    panel.wait_for(state='attached', timeout=15000)
+    ha_page.add_script_tag(content=script)
+    result = panel.evaluate("""async el => {
+      const route = el.route;
+      try {
+        el.route = {...route, path:'dashboard'};
+        const state = await UixPanelContextTest.getPanelState();
+        return {state};
+      } finally { el.route = route; }
+    }""")
+    assert result['state']['panel']['fullUrlPath'] == 'test-custom-panel/dashboard'
+    assert result['state']['panel']['panelUrlPath'] == 'test-custom-panel'
+    assert result['state']['panel']['viewUrlPath'] == 'dashboard'
+    assert result['state']['panel']['globalTheme']
+    assert not any('cannot resolve Panel information' in message for message in warnings)
+
+
+def test_panel_context_waits_for_real_loading_screen_to_clear(ha_page, ha_url):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/profile/localization')
+    panel = ha_page.locator('ha-panel-profile').first
+    panel.wait_for(state='attached', timeout=15000)
+    ha_page.add_script_tag(content=script)
+    panel.evaluate("""el => {
+      const parent = el.parentElement;
+      const loading = document.createElement('hass-loading-screen');
+      window.panelLoading = {el, parent, loading, settled:false};
+      parent.replaceChild(loading, el);
+      UixPanelContextTest.getPanelState().then(state => {window.panelLoading.state = state; window.panelLoading.settled = true;});
+    }""")
+    try:
+        ha_page.wait_for_timeout(350)
+        assert ha_page.evaluate('window.panelLoading.settled') is False
+        ha_page.evaluate("window.panelLoading.parent.replaceChild(window.panelLoading.el, window.panelLoading.loading)")
+        ha_page.wait_for_function('() => window.panelLoading.settled', timeout=10000)
+        state = ha_page.evaluate('window.panelLoading.state')
+        assert state['panel']['panelUrlPath'] == 'profile'
+        assert state['panel']['fullUrlPath'] == 'profile/localization'
+    finally:
+        ha_page.evaluate("""() => { const t=window.panelLoading; if (t.loading.parentElement === t.parent) t.parent.replaceChild(t.el, t.loading); }""")
+
+
+def test_route_less_custom_panel_frame_resolves_real_hass_theme(ha_page, ha_url, ha_lovelace_url_path):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/panel-context-browser.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixPanelContextTest',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/{ha_lovelace_url_path}')
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready", timeout=15000)
+    ha_page.evaluate("""() => {
+      window.uixCoordinator.setStyleFramePanelsOverride(true);
+      history.pushState(null, '', '/test-custom-panel');
+      window.dispatchEvent(new Event('location-changed'));
+    }""")
+    handle = ha_page.locator('ha-panel-custom iframe').first.element_handle(timeout=15000)
+    ha_page.wait_for_function("frame => !!frame.contentWindow?.uixFrameOptions?.hass && !!frame.contentDocument?.querySelector('test-custom-panel')", arg=handle, timeout=15000)
+    frame = handle.content_frame()
+    frame.add_script_tag(content=script)
+    result = frame.evaluate("""async () => {
+      const root = document.querySelector('test-custom-panel');
+      const route = root.route;
+      try {
+        root.route = undefined;
+        return {state: await UixPanelContextTest.getPanelState(), expectedTheme: window.uixFrameOptions.hass.themes.theme};
+      } finally { root.route = route; }
+    }""")
+    assert result['state']['panel']['fullUrlPath'] == ''
+    assert result['state']['panel']['globalTheme'] == result['expectedTheme']

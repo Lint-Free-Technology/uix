@@ -10,12 +10,6 @@ SEPARATE_RUNNERS = {
     "visual/test_doc_images.py",
     "visual/test_scenarios.py",
 }
-LEGACY_NODE_HELPERS = {
-    "panel_context_frame_regression.cjs",
-    "panel_context_hass_regression.cjs",
-}
-
-
 def test_python_test_modules_are_in_a_suite_folder() -> None:
     misplaced = []
     for path in TESTS_DIR.rglob("test_*.py"):
@@ -26,15 +20,10 @@ def test_python_test_modules_are_in_a_suite_folder() -> None:
 
 
 def test_no_standalone_node_regression_scripts() -> None:
-    legacy_helpers = TESTS_DIR / "feature" / "fixtures" / "legacy_node_regressions"
     app_iframe_exception = TESTS_DIR / "feature" / "app_iframe_exception" / "app_frame_hass_regression.cjs"
     misplaced = [
         path.relative_to(TESTS_DIR).as_posix()
         for path in TESTS_DIR.rglob("*.cjs")
-        if path != app_iframe_exception and (path.parent != legacy_helpers or path.name not in LEGACY_NODE_HELPERS)
+        if path != app_iframe_exception
     ]
     assert not misplaced, f"Use Python and ha-testcontainer for new tests: {sorted(misplaced)}"
-
-    suite_sources = "\n".join(path.read_text() for path in (TESTS_DIR / "feature").glob("test_*.py"))
-    unreferenced = [path.name for path in legacy_helpers.glob("*.cjs") if path.name not in suite_sources]
-    assert not unreferenced, f"Legacy helpers must be invoked by feature tests: {sorted(unreferenced)}"
