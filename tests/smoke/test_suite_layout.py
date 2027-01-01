@@ -14,7 +14,6 @@ LEGACY_NODE_HELPERS = {
     "forge_skeleton_regression.cjs",
     "panel_context_frame_regression.cjs",
     "panel_context_hass_regression.cjs",
-    "uix_skeleton_timing_regression.cjs",
 }
 
 
