@@ -4,9 +4,33 @@ import json
 import subprocess
 from pathlib import Path
 
+from ha_testcontainer.visual.scenario_runner import clear_scenario, push_scenario
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 PANEL_TS_PATH = REPO_ROOT / "src" / "helpers" / "panel.ts"
+
+
+def test_dashboard_panel_context_follows_real_navigation(ha, ha_page, ha_url, ha_lovelace_url_path):
+    scenario = {
+        "id": "panel_context_navigation", "view_path": "panel-context-navigation",
+        "card": {
+            "type": "entities", "title": "Panel context", "entities": ["light.bed_light"],
+            "uix": {"style": "ha-card { --test-panel-path: '{{ panel.fullUrlPath }}'; --test-panel-view: '{{ panel.viewUrlPath }}'; }"},
+        },
+    }
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        card = ha_page.locator("hui-entities-card ha-card").first
+        card.wait_for(timeout=15000)
+        handle = card.element_handle()
+        ha_page.wait_for_function("el => getComputedStyle(el).getPropertyValue('--test-panel-view').includes('panel-context-navigation')", arg=handle)
+        values = card.evaluate("el => ({path: getComputedStyle(el).getPropertyValue('--test-panel-path').trim(), view: getComputedStyle(el).getPropertyValue('--test-panel-view').trim()})")
+        assert values["path"].strip("'\"") == f"{ha_lovelace_url_path}/{scenario['view_path']}"
+        assert values["view"].strip("'\"") == scenario["view_path"]
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
 
 
 def test_panel_context_uses_live_root_hass() -> None:

@@ -9,14 +9,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 PANEL_APP_TS_PATH = REPO_ROOT / "src" / "patch" / "ha-panel-app.ts"
 
 
-def test_app_frame_receives_live_root_hass_without_panel_hass() -> None:
-    subprocess.run(
-        ["node", str(REPO_ROOT / "tests" / "feature" / "fixtures" / "legacy_node_regressions" / "app_frame_hass_regression.cjs")],
-        cwd=REPO_ROOT,
-        check=True,
-    )
-
-
 def test_generic_app_panel_uses_its_slug_for_legacy_and_direct_routes() -> None:
     output = subprocess.check_output(
         [

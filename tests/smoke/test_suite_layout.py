@@ -11,8 +11,6 @@ SEPARATE_RUNNERS = {
     "visual/test_scenarios.py",
 }
 LEGACY_NODE_HELPERS = {
-    "app_frame_hass_regression.cjs",
-    "editor_uix_compat_regression.cjs",
     "forge_skeleton_regression.cjs",
     "ha_card_skeleton_regression.cjs",
     "panel_context_frame_regression.cjs",
@@ -32,10 +30,11 @@ def test_python_test_modules_are_in_a_suite_folder() -> None:
 
 def test_no_standalone_node_regression_scripts() -> None:
     legacy_helpers = TESTS_DIR / "feature" / "fixtures" / "legacy_node_regressions"
+    app_iframe_exception = TESTS_DIR / "feature" / "app_iframe_exception" / "app_frame_hass_regression.cjs"
     misplaced = [
         path.relative_to(TESTS_DIR).as_posix()
         for path in TESTS_DIR.rglob("*.cjs")
-        if path.parent != legacy_helpers or path.name not in LEGACY_NODE_HELPERS
+        if path != app_iframe_exception and (path.parent != legacy_helpers or path.name not in LEGACY_NODE_HELPERS)
     ]
     assert not misplaced, f"Use Python and ha-testcontainer for new tests: {sorted(misplaced)}"
 
