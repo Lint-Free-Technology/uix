@@ -342,3 +342,29 @@ def test_forge_skeleton_falls_back_when_unavailable_or_initialization_failed(ha,
         assert result == {"available": True, "unavailable": False, "failed": False}
     finally:
         clear_scenario(ha, ha_lovelace_url_path)
+
+
+def test_pending_foundry_preview_updates_are_safe_before_mold_exists(ha_page, ha_url):
+    ha_page.goto(f'{ha_url}/home')
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready && !!customElements.get('uix-forge')", timeout=15000)
+    result = ha_page.evaluate("""() => {
+      const coordinator = window.uixCoordinator;
+      const ready = coordinator.ready, foundries = coordinator._foundries;
+      const forge = document.createElement('uix-forge');
+      try {
+        coordinator.ready = false; coordinator._foundries = {};
+        forge.setConfig({type:'custom:uix-forge', foundry:'not-yet-loaded'});
+        forge.hass = document.querySelector('home-assistant').hass;
+        const hidden = forge.hidden, grid = forge.getGridOptions();
+        const errors = [];
+        try {forge.updated(new Map([['hass', undefined]]));} catch (e) {errors.push(String(e));}
+        try {forge.updated(new Map([['preview', undefined]]));} catch (e) {errors.push(String(e));}
+        try {forge.refreshForge(['hidden']);} catch (e) {errors.push(String(e));}
+        return {hidden, grid, errors, hasMold:!!forge.mold};
+      } finally {
+        if (forge._foundryUpdateListener) window.removeEventListener('uix-foundries-updated', forge._foundryUpdateListener);
+        coordinator._foundries = foundries; coordinator.ready = ready;
+        forge.remove();
+      }
+    }""")
+    assert result == {'hidden': True, 'grid': {}, 'errors': [], 'hasMold': False}
