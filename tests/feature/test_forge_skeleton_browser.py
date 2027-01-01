@@ -80,6 +80,31 @@ def test_forge_grid_options_reach_home_assistant(ha, ha_page, ha_url, ha_lovelac
         clear_scenario(ha, ha_lovelace_url_path)
 
 
+def test_unresolved_grid_options_use_home_assistant_defaults(ha, ha_page, ha_url, ha_lovelace_url_path):
+    scenario = {"id": "forge_grid_pending", "view_path": "forge-grid-pending", "card": {
+        "type": "custom:uix-forge", "forge": {"mold": "card"},
+        "element": {"type": "tile", "entity": "light.bed_light"},
+    }}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""el => {
+          const original = el.forgeConfig;
+          el.forgeConfig = {...original, grid_options: {rows: '{{ waiting }}', columns: 9, min_rows: '2'}};
+          const partial = el.getGridOptions();
+          el.forgeConfig = {...original, grid_options: '{{ unresolved }}'};
+          const unresolved = el.getGridOptions();
+          el.forgeConfig = original;
+          return {partial, unresolved};
+        }""")
+        assert result == {"partial": {"rows": 2, "columns": 9, "min_rows": 2}, "unresolved": {"rows": 2, "columns": 6}}
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
 def test_invalid_forge_reconfiguration_does_not_leave_loading_skeleton(ha, ha_page, ha_url, ha_lovelace_url_path):
     scenario = {"id": "forge_error_real", "view_path": "forge-error-real", "card": {
         "type": "custom:uix-forge", "forge": {"mold": "card"},
@@ -100,6 +125,89 @@ def test_invalid_forge_reconfiguration_does_not_leave_loading_skeleton(ha, ha_pa
           }
         }""")
         assert "macros must be an object" in result["error"]
+        assert result["hidden"] is True
+        assert result["loading"] is False
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+@pytest.mark.parametrize("mold", ["card", "badge"])
+def test_forge_retries_sparks_for_wrapper_updates(ha, ha_page, ha_url, ha_lovelace_url_path, mold):
+    element = {"type": "tile" if mold == "card" else "entity", "entity": "light.bed_light"}
+    config = {"type": "custom:uix-forge", "forge": {"mold": mold}, "element": element}
+    scenario = {"id": "forge_wrapper_updates", "view_path": "forge-wrapper-updates"}
+    if mold == "badge":
+        scenario["dashboard"] = {"views": [{"type": "sections", "path": "forge-wrapper-updates", "title": "Forge", "badges": [config]}]}
+    else:
+        scenario["card"] = config
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady && !!el.forgedElement", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""async el => {
+          const wrapper = el.forgedElement;
+          let calls = 0;
+          const updated = el._sparkController.updated.bind(el._sparkController);
+          el._sparkController.updated = (...args) => { calls++; return updated(...args); };
+          const nested = document.createElement('hui-card');
+          const unrelated = document.createElement('div');
+          wrapper.append(nested, unrelated);
+          nested.addEventListener('card-updated', event => event.stopPropagation());
+          const type = wrapper.localName === 'hui-badge' ? 'badge-updated' : 'card-updated';
+          wrapper.dispatchEvent(new Event(type, {bubbles: true, composed: true}));
+          const direct = calls;
+          nested.dispatchEvent(new Event('card-updated', {bubbles: true, composed: true}));
+          const fromNested = calls;
+          unrelated.dispatchEvent(new Event('card-updated', {bubbles: true, composed: true}));
+          const ignored = calls;
+          el.templatesReady = false;
+          wrapper.dispatchEvent(new Event('card-updated', {bubbles: true, composed: true}));
+          const pending = calls;
+          el.templatesReady = true;
+          el.forgedElement = document.createElement('div');
+          wrapper.dispatchEvent(new Event('card-updated', {bubbles: true, composed: true}));
+          const stale = calls;
+          el.forgedElement = wrapper;
+          nested.remove(); unrelated.remove();
+          return {direct, fromNested, ignored, pending, stale};
+        }""")
+        assert result == {"direct": 1, "fromNested": 2, "ignored": 2, "pending": 2, "stale": 2}
+    finally:
+        clear_scenario(ha, ha_lovelace_url_path)
+
+
+@pytest.mark.parametrize("operation", ["setConfig", "refreshForgeTemplates"])
+@pytest.mark.parametrize(("failure", "error"), [
+    ("foundry", "not found"),
+    ("layered", "layered configuration requires element_base.type"),
+])
+def test_invalid_foundry_or_layered_config_releases_loading(ha, ha_page, ha_url, ha_lovelace_url_path, operation, failure, error):
+    scenario = {"id": "forge_failure_real", "view_path": "forge-failure-real", "card": {
+        "type": "custom:uix-forge", "forge": {"mold": "card"},
+        "element": {"type": "tile", "entity": "light.bed_light"},
+    }}
+    push_scenario(ha, ha_lovelace_url_path, scenario)
+    try:
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}/{scenario['view_path']}")
+        forge = ha_page.locator("uix-forge").first
+        forge.wait_for(state="attached", timeout=15000)
+        ha_page.wait_for_function("el => el.templatesReady", arg=forge.element_handle(), timeout=15000)
+        result = forge.evaluate("""(el, args) => {
+          const config = args.failure === 'foundry'
+            ? {type: 'custom:uix-forge', foundry: 'uix_missing_foundry'}
+            : {type: 'custom:uix-forge', forge: {mold: 'card'}, element_base: {name: 'missing type'}, element: {name: 'override'}};
+          let message = null;
+          try {
+            if (args.operation === 'setConfig') el.setConfig(config);
+            else { el.config = config; el.refreshForgeTemplates(); }
+          } catch (e) { message = e.message; }
+          return {message, failed: el._initializationFailed, inflight: el._refreshForgeTemplatesInFlight, hidden: el.hidden, loading: el.isSkeletonLoading};
+        }""", {"operation": operation, "failure": failure})
+        assert error.lower() in result["message"].lower()
+        assert result["failed"] is True
+        assert result["inflight"] is False
         assert result["hidden"] is True
         assert result["loading"] is False
     finally:
