@@ -1,39 +1,24 @@
-from __future__ import annotations
-
-import json
-import subprocess
-from pathlib import Path
+"""Home Assistant state in an embedded custom panel frame."""
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-HASS_TS_PATH = REPO_ROOT / "src" / "helpers" / "hass.ts"
-
-
-def test_frame_hass_does_not_wait_for_an_in_frame_home_assistant_root() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            (
-                "const fs = require('fs');"
-                "const esbuild = require('esbuild');"
-                "const source = fs.readFileSync(process.argv[1], 'utf8');"
-                "const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs' });"
-                "const frameHass = { themes: { theme: 'UIX Test' } };"
-                "global.window = { uixFrameOptions: { hass: frameHass } };"
-                "const moduleObj = { exports: {} };"
-                "const customRequire = (name) => {"
-                "  if (name === '@watchable/unpromise') return { Unpromise: {} };"
-                "  if (name === './selecttree') return { selectTree: async () => null };"
-                "  throw new Error(`Unexpected module import: ${name}`);"
-                "};"
-                "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
-                "moduleObj.exports.hass().then((value) => process.stdout.write(JSON.stringify(value)));"
-            ),
-            str(HASS_TS_PATH),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-    )
-
-    assert json.loads(output) == {"themes": {"theme": "UIX Test"}}
+def test_frame_receives_hass_without_its_own_home_assistant_root(ha_page, ha_url, ha_lovelace_url_path):
+    ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => window.uixCoordinator && window.uixCoordinator.ready", timeout=15000)
+    ha_page.evaluate("""() => {
+      window.uixCoordinator.setStyleFramePanelsOverride(true);
+      history.pushState(null, '', '/test-custom-panel');
+      window.dispatchEvent(new Event('location-changed'));
+    }""")
+    frame = ha_page.locator("ha-panel-custom iframe").first
+    frame.wait_for(state="attached", timeout=15000)
+    handle = frame.element_handle()
+    ha_page.wait_for_function("frame => !!frame.contentWindow?.uixFrameOptions?.hass?.connection", arg=handle, timeout=20000)
+    result = frame.evaluate("""frame => ({
+      hasRoot: !!frame.contentDocument.querySelector('home-assistant'),
+      hasConnection: !!frame.contentWindow.uixFrameOptions.hass.connection,
+      user: frame.contentWindow.uixFrameOptions.hass.user?.id,
+      parentUser: document.querySelector('home-assistant').hass.user?.id,
+    })""")
+    assert result["hasRoot"] is False
+    assert result["hasConnection"] is True
+    assert result["user"] and result["user"] == result["parentUser"]

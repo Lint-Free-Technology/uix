@@ -21,6 +21,8 @@ class Probe extends ReactiveElement {
   startUpdating() { this.enableUpdating(true); }
 }
 
+if (!customElements.get("uix-reactivity-probe")) customElements.define("uix-reactivity-probe", Probe);
+
 export async function checkReactivity() {
   const probe = new Probe();
   probe.startUpdating();

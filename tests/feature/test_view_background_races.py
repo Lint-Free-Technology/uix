@@ -1,88 +1,77 @@
-from __future__ import annotations
+"""Overlapping background requests in the live Home Assistant browser."""
 
 import subprocess
 from pathlib import Path
 
 
-def test_view_background_discards_stale_async_setups() -> None:
-    """Overlapping signing requests and cleanup must not leave stale layers."""
-    subprocess.run(
-        [
-            "node",
-            "-e",
-            r"""
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const esbuild = require('esbuild');
-const code = esbuild.transformSync(fs.readFileSync('src/view-background.ts', 'utf8'), {
-  loader: 'ts', format: 'cjs', target: 'es2017',
-}).code;
-const requests = [];
-const hs = {
-  states: {
-    'image.first': { attributes: { entity_picture: '/first' } },
-    'image.second': { attributes: { entity_picture: '/second' } },
-    'image.third': { attributes: { entity_picture: '/third' } },
-  },
-  callWS(message) { return new Promise(resolve => requests.push({ message, resolve })); },
-};
-const elements = [];
-const styles = new Map();
-const drawer = { isConnected: true, querySelector: () => null };
-global.window = {
-  getComputedStyle: () => ({ getPropertyValue: name => styles.get(name) || '' }),
-  Image: class {},
-};
-global.document = {
-  createElement() {
-    return {
-      style: { cssText: '' },
-      setAttribute() {},
-      attachShadow() { this.shadowRoot = { appendChild() {} }; },
-      remove() { const index = elements.indexOf(this); if (index >= 0) elements.splice(index, 1); },
-    };
-  },
-  body: { prepend(element) { elements.unshift(element); } },
-};
-const mockRequire = name => {
-  if (name === '@watchable/unpromise') return { Unpromise: { race: Promise.race.bind(Promise) } };
-  if (name === './helpers/hass') return { hass: async () => hs };
-  if (name === './helpers/apply_uix') return { apply_uix() {} };
-  if (name === './helpers/theme-media-source') return { readMediaSourceCssValue: value => value };
-  return require(name);
-};
-const mod = { exports: {} };
-new Function('require', 'module', 'exports', code)(mockRequire, mod, mod.exports);
-const flush = () => new Promise(resolve => setImmediate(resolve));
-(async () => {
-  styles.set('--uix-view-background-image-entity', 'image.first');
-  const first = mod.exports.manageViewBackground(drawer);
-  await flush();
-  styles.set('--uix-view-background-image-entity', 'image.second');
-  const second = mod.exports.manageViewBackground(drawer);
-  await flush();
-  assert.equal(requests.length, 2);
-  requests[1].resolve({ path: '/signed-second' });
-  await second;
-  assert.equal(elements.length, 1);
-  requests[0].resolve({ path: '/signed-first' });
-  await first;
-  assert.equal(elements.length, 1);
-  styles.set('--uix-view-background-image-entity', 'image.third');
-  const third = mod.exports.manageViewBackground(drawer);
-  await flush();
-  assert.equal(requests.length, 3);
-  drawer.isConnected = false;
-  mod.exports.cleanupViewBackground(drawer);
-  requests[2].resolve({ path: '/signed-third' });
-  await third;
-  assert.equal(elements.length, 0);
-  await mod.exports.manageViewBackground(drawer);
-  assert.equal(requests.length, 3);
-})().catch(error => { console.error(error); process.exitCode = 1; });
-""",
-        ],
-        cwd=Path(__file__).resolve().parent.parent.parent,
-        check=True,
-        text=True,
-    )
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_view_background_discards_stale_async_setups(ha, ha_page, ha_url, ha_lovelace_url_path):
+    script = subprocess.check_output([
+        str(ROOT / "node_modules" / ".bin" / "esbuild"), "tests/fixtures/view-background-browser.ts",
+        "--bundle", "--platform=browser", "--format=iife", "--global-name=UixBackgroundTest",
+    ], cwd=ROOT, text=True)
+    entities = ["image.uix_race_first", "image.uix_race_second", "image.uix_race_third"]
+    try:
+        for index, entity in enumerate(entities):
+            response = ha.api("POST", f"states/{entity}", json={"state": "ready", "attributes": {"entity_picture": f"/api/states/input_boolean.test_boolean?uix_race={index}"}})
+            assert response.ok
+        ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+        ha_page.wait_for_function("ids => { const states = document.querySelector('home-assistant')?.hass?.states; return !!states && ids.every(id => !!states[id]); }", arg=entities, timeout=15000)
+        ha_page.add_script_tag(content=script)
+        ha_page.evaluate("""() => {
+          const hass = document.querySelector('home-assistant').hass;
+          const original = hass.callWS;
+          const drawer = document.createElement('div'); document.body.append(drawer);
+          window.testBackground = {hass, original, drawer, pending: {}};
+          hass.callWS = function(message, ...args) {
+            const request = original.call(this, message, ...args);
+            if (message.type !== 'auth/sign_path' || !message.path.includes('uix_race=')) return request;
+            return request.then(result => new Promise(resolve => { window.testBackground.pending[message.path] = () => resolve(result); }));
+          };
+          drawer.style.setProperty('--uix-view-background-image-entity', 'image.uix_race_first');
+          window.testBackground.first = UixBackgroundTest.manageViewBackground(drawer);
+        }""")
+        ha_page.wait_for_function("() => Object.keys(window.testBackground.pending).some(path => path.includes('uix_race=0'))", timeout=15000)
+        ha_page.evaluate("""() => {
+          const test = window.testBackground;
+          test.drawer.style.setProperty('--uix-view-background-image-entity', 'image.uix_race_second');
+          test.second = UixBackgroundTest.manageViewBackground(test.drawer);
+        }""")
+        ha_page.wait_for_function("() => Object.keys(window.testBackground.pending).some(path => path.includes('uix_race=1'))", timeout=15000)
+        ha_page.evaluate("""async () => {
+          const test = window.testBackground;
+          test.pending[Object.keys(test.pending).find(path => path.includes('uix_race=1'))]();
+          await test.second;
+        }""")
+        assert ha_page.locator("div[uix-view-background]").count() == 1
+        ha_page.evaluate("""async () => {
+          const test = window.testBackground;
+          test.pending[Object.keys(test.pending).find(path => path.includes('uix_race=0'))]();
+          await test.first;
+        }""")
+        assert ha_page.locator("div[uix-view-background]").count() == 1
+        assert "uix_race=1" in ha_page.locator("div[uix-view-background] .uix-bg-image").evaluate("el => el.style.backgroundImage")
+        ha_page.evaluate("""() => {
+          const test = window.testBackground;
+          test.drawer.style.setProperty('--uix-view-background-image-entity', 'image.uix_race_third');
+          test.third = UixBackgroundTest.manageViewBackground(test.drawer);
+        }""")
+        ha_page.wait_for_function("() => Object.keys(window.testBackground.pending).some(path => path.includes('uix_race=2'))", timeout=15000)
+        ha_page.evaluate("""async () => {
+          const test = window.testBackground;
+          test.drawer.remove(); UixBackgroundTest.cleanupViewBackground(test.drawer);
+          test.pending[Object.keys(test.pending).find(path => path.includes('uix_race=2'))]();
+          await test.third;
+          await UixBackgroundTest.manageViewBackground(test.drawer);
+        }""")
+        assert ha_page.locator("div[uix-view-background]").count() == 0
+        assert ha_page.evaluate("Object.keys(window.testBackground.pending).length") == 3
+    finally:
+        ha_page.evaluate("""() => {
+          const test = window.testBackground;
+          if (test) { test.hass.callWS = test.original; UixBackgroundTest.cleanupViewBackground(test.drawer); test.drawer.remove(); }
+        }""")
+        for entity in entities:
+            ha.api("DELETE", f"states/{entity}")

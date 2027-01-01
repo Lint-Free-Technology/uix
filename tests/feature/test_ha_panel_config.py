@@ -1,49 +1,24 @@
-from __future__ import annotations
+"""Custom-panel iframe state propagation in Home Assistant."""
 
-import json
-import subprocess
-from pathlib import Path
+from ha_testcontainer.visual.scenario_runner import reset_theme, set_theme
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-PANEL_CONFIG_TS_PATH = REPO_ROOT / "src" / "patch" / "ha-panel-config.ts"
-
-
-def test_custom_panel_updates_the_hass_reference_used_by_an_existing_frame() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            (
-                "const fs = require('fs');"
-                "const esbuild = require('esbuild');"
-                "const source = fs.readFileSync(process.argv[1], 'utf8');"
-                "const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs', tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });"
-                "let CustomPanel;"
-                "global.window = {}; global.document = {};"
-                "const moduleObj = { exports: {} };"
-                "const customRequire = (name) => {"
-                "  if (name === '../helpers/patch_function') return {"
-                "    patch_element: (name) => (target) => { if (name === 'ha-panel-custom') CustomPanel = target; return target; }"
-                "  };"
-                "  if (name === '../helpers/apply_uix') return { ModdedElement: class {}, apply_uix: () => {} };"
-                "  if (name === '../frame/frame-api') return { setupFrameRuntime: () => {}, updateFrameRuntimeHass: (_iframe, options, hass) => { options.hass = hass; } };"
-                "  throw new Error(`Unexpected module import: ${name}`);"
-                "};"
-                "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
-                "const firstHass = { themes: { theme: 'One' } };"
-                "const secondHass = { themes: { theme: 'Two' } };"
-                "const iframe = { _uixFrameOptions: { hass: firstHass } };"
-                "const panel = new CustomPanel();"
-                "panel.shadowRoot = { querySelector: () => iframe };"
-                "panel.hass = secondHass;"
-                "panel.updated(() => {}, new Map());"
-                "process.stdout.write(JSON.stringify({ current: iframe._uixFrameOptions.hass === secondHass }));"
-            ),
-            str(PANEL_CONFIG_TS_PATH),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-    )
-
-    assert json.loads(output) == {"current": True}
+def test_custom_panel_updates_the_hass_reference_used_by_an_existing_frame(ha, ha_page, ha_url, ha_lovelace_url_path):
+    ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready", timeout=15000)
+    ha_page.evaluate("""() => {
+      window.uixCoordinator.setStyleFramePanelsOverride(true);
+      history.pushState(null, '', '/test-custom-panel');
+      window.dispatchEvent(new Event('location-changed'));
+    }""")
+    panel = ha_page.locator("ha-panel-custom").first
+    frame = panel.locator("iframe").first
+    frame.wait_for(state="attached", timeout=15000)
+    handle = frame.element_handle()
+    ha_page.wait_for_function("frame => !!frame._uixFrameOptions?.hass?.connection", arg=handle, timeout=15000)
+    try:
+        set_theme(ha, "uix-custom-panel-theme")
+        ha_page.wait_for_function("frame => frame._uixFrameOptions?.hass?.themes?.theme === 'uix-custom-panel-theme'", arg=handle, timeout=15000)
+        assert panel.evaluate("el => { const frame = el.shadowRoot?.querySelector('iframe') || el.querySelector('iframe'); return frame._uixFrameOptions.hass === el.hass; }") is True
+    finally:
+        reset_theme(ha)

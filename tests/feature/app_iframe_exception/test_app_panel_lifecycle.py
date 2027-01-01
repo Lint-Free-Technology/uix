@@ -5,16 +5,8 @@ import subprocess
 from pathlib import Path
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[3]
 PANEL_APP_TS_PATH = REPO_ROOT / "src" / "patch" / "ha-panel-app.ts"
-
-
-def test_app_frame_receives_live_root_hass_without_panel_hass() -> None:
-    subprocess.run(
-        ["node", str(REPO_ROOT / "tests" / "app_frame_hass_regression.cjs")],
-        cwd=REPO_ROOT,
-        check=True,
-    )
 
 
 def test_generic_app_panel_uses_its_slug_for_legacy_and_direct_routes() -> None:
