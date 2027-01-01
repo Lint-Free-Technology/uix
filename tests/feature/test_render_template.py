@@ -321,3 +321,48 @@ def test_removed_consumer_releases_pending_retry_subscription(template_browser):
         assert template_browser.evaluate("window.testPending.values") == [""]
     finally:
         template_browser.evaluate("() => { UixTemplateTest.unbind_template(window.testPending.consumer, true); window.testPending.connection.subscribeMessage = window.testPending.original; }")
+
+
+def test_awaited_subscription_failure_preserves_shared_callbacks(template_browser):
+    template_browser.evaluate("""async () => {
+      const connection = document.querySelector('home-assistant').hass.connection;
+      const original = connection.subscribeMessage;
+      const t = window.testAwaitedFailure = {connection, original, first: () => {}, second: () => {}};
+      connection.subscribeMessage = function(callback, message, ...args) {
+        if (message.type !== 'render_template' || !message.template.includes('uix_shared_await_probe')) return original.call(this, callback, message, ...args);
+        return original.call(this, callback, message, ...args).then(unsubscribe => new Promise((resolve, reject) => {
+          t.fail = async () => { await unsubscribe(); reject(new Error('connection lost')); };
+        }));
+      };
+      t.template = '{{ 1 }}{#uix_shared_await_probe#}';
+      await UixTemplateTest.bind_template(t.first, t.template, {});
+      UixTemplateTest.bind_template(t.second, t.template, {}, '', false, true)
+        .then(() => { t.result = 'unexpected success'; }, error => { t.result = error.message; });
+    }""")
+    try:
+        template_browser.wait_for_function("() => !!window.testAwaitedFailure.fail && Object.values(window.uix_template_cache).some(e => e.template?.includes('uix_shared_await_probe') && e.callbacks.size === 2)")
+        template_browser.evaluate("window.testAwaitedFailure.fail()")
+        template_browser.wait_for_function("() => !!window.testAwaitedFailure.result")
+        assert template_browser.evaluate("window.testAwaitedFailure.result") == 'connection lost'
+        assert template_browser.evaluate("() => Object.values(window.uix_template_cache).find(e => e.template?.includes('uix_shared_await_probe'))?.callbacks.size") == 2
+        template_browser.evaluate("() => { UixTemplateTest.unbind_template(window.testAwaitedFailure.first, true); UixTemplateTest.unbind_template(window.testAwaitedFailure.second, true); }")
+        assert template_browser.evaluate("() => Object.values(window.uix_template_cache).some(e => e.template?.includes('uix_shared_await_probe'))") is False
+    finally:
+        template_browser.evaluate("() => { const t=window.testAwaitedFailure; UixTemplateTest.unbind_template(t.first, true); UixTemplateTest.unbind_template(t.second, true); t.connection.subscribeMessage=t.original; }")
+
+
+def test_private_template_bindings_use_distinct_subscriptions(template_browser):
+    state = template_browser.evaluate("""async () => {
+      const t = window.testPrivateBindings = {first: () => {}, second: () => {}};
+      const template = '{{ 2 }}{#uix_private_binding_probe#}';
+      await UixTemplateTest.bind_template(t.first, template, {}, '', false, true, true);
+      await UixTemplateTest.bind_template(t.second, template, {}, '', false, true, true);
+      const keys = Object.getOwnPropertySymbols(window.uix_template_cache).filter(key => window.uix_template_cache[key].template === template);
+      return {count: keys.length, distinct: keys[0] !== keys[1]};
+    }""")
+    try:
+        assert state == {'count': 2, 'distinct': True}
+        template_browser.evaluate("() => { UixTemplateTest.unbind_template(window.testPrivateBindings.first, true); UixTemplateTest.unbind_template(window.testPrivateBindings.second, true); }")
+        assert template_browser.evaluate("() => Object.getOwnPropertySymbols(window.uix_template_cache).some(key => window.uix_template_cache[key].template?.includes('uix_private_binding_probe'))") is False
+    finally:
+        template_browser.evaluate("() => { UixTemplateTest.unbind_template(window.testPrivateBindings.first, true); UixTemplateTest.unbind_template(window.testPrivateBindings.second, true); }")
