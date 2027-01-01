@@ -136,7 +136,10 @@ async function applyActiveAppPanelUix() {
 
 @patch_element("ha-panel-app", () => void applyActiveAppPanelUix())
 class HaPanelAppPatch extends ModdedElement {
-  disconnectedCallback(_orig, ...args) {
+  declare _uixFrameObserver?: MutationObserver;
+  declare _uixFrameConfigListener?: () => void;
+
+  disconnectedCallback(_orig?: (...args: any[]) => void, ...args: any[]) {
     appFrames.delete(this);
     this._uixFrameObserver?.disconnect();
     delete this._uixFrameObserver;
