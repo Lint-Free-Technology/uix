@@ -32,7 +32,13 @@ class SelectionRegistry {
     if (!this._stale) return;
     clearTimeout(this._timer);
     this._stale = false;
-    this._request = this._fetch().finally(() => { this._request = undefined; });
+    this._request = (async () => {
+      try {
+        await this._fetch();
+      } finally {
+        this._request = undefined;
+      }
+    })();
     return this._request;
   }
 

@@ -1,12 +1,13 @@
 type JsonMapping = Record<string, any>;
 
 export type UixForgeConfigPatch = {
-  op: "replace" | "merge" | "remove" | "remove_matching" | "append" | "prepend" | "insert_before" | "insert_after" | "wrap_strategy";
+  op: "replace" | "merge" | "remove" | "remove_matching" | "append" | "prepend" | "insert_before" | "insert_after" | "wrap_strategy" | "wrap_card";
   path?: string;
   select?: { in: string; match: any; path?: string; required?: boolean };
   all?: string;
   where?: any;
   value?: any;
+  required?: boolean;
 };
 
 export type UixForgeEntitySets = Record<string, string[] | undefined>;
@@ -284,7 +285,7 @@ export function applyConfigPatches(config: any, patches: UixForgeConfigPatch[] =
         throw new Error("uix-forge: config Spark wrap_strategy requires a non-root strategy mapping target");
       }
       const wrapped = wrapForgeElement(target.value, patch.value, "wrap_strategy");
-      if (Array.isArray(target.parent)) target.parent[target.key as number] = wrapped;
+      if (Array.isArray(target.parent)) (target.parent as JsonMapping)[target.key] = wrapped;
       else setConfigValue(target.parent, target.key as string, wrapped);
     } else if (patch.op === "wrap_card") {
       if (patch.path === "" || !Array.isArray(target.parent) || target.key === undefined) {
