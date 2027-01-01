@@ -146,6 +146,8 @@ type BrokerLock = {
   config?: Record<string, any>;
   anchor?: Element;
   styleProperties?: string[];
+  statesElement?: Element;
+  statesUnsubscribe?: () => void;
 };
 
 type TemplateCacheEntry = {
@@ -1060,6 +1062,7 @@ export class UixBroker {
     }
     for (const [directive, lock] of this.locks) {
       if (!lock.overlay.element?.isConnected || !lock.anchor?.isConnected) {
+        this.stopLockStateSubscription(lock);
         lock.overlay.detach();
         this.locks.delete(directive);
       }
@@ -1636,16 +1639,40 @@ export class UixBroker {
     lock.anchor = target;
     lock.overlay.configure(lock.config as LockOverlayConfig);
     const overlay = lock.overlay.attach(target as HTMLElement);
+    this.syncLockStateSubscription(lock, overlay);
     this.clearLockStyle(lock, overlay);
     this.applyLockStyle(lock, overlay, lock.config.style, context);
     await this.applyLockUix(overlay, lock.config, context);
     if (!this.isCurrentConfiguration(context)) {
       if (this.locks.get(directive) === lock) this.locks.delete(directive);
+      this.stopLockStateSubscription(lock);
       lock.overlay.detach();
       return undefined;
     }
     this.refreshRetainedReferenceObservers();
     return overlay;
+  }
+
+  private stopLockStateSubscription(lock: BrokerLock): void {
+    lock.statesUnsubscribe?.();
+    lock.statesUnsubscribe = undefined;
+    lock.statesElement = undefined;
+  }
+
+  /**
+   * Since Home Assistant 2027.1 the provided hass no longer changes when entity
+   * states change, so follow the states context from the overlay to refresh
+   * dynamic lock templates.
+   */
+  private syncLockStateSubscription(lock: BrokerLock, overlay: HTMLElement): void {
+    if (lock.statesElement === overlay) return;
+    this.stopLockStateSubscription(lock);
+    lock.statesElement = overlay;
+    let previous: Record<string, any> | undefined;
+    lock.statesUnsubscribe = subscribeTileIconStates(overlay, (states) => {
+      if (previous && previous !== states) lock.overlay.refreshDynamic();
+      previous = states;
+    });
   }
 
   private clearLockStyle(lock: BrokerLock, overlay: HTMLElement): void {
@@ -2607,7 +2634,10 @@ export class UixBroker {
     // are installed.
     this.removeBrokerElementsFromDom();
     [...this.tooltips.entries()].forEach(([directive, tooltip]) => this.removeTooltip(directive, tooltip));
-    this.locks.forEach((lock) => lock.overlay.detach());
+    this.locks.forEach((lock) => {
+      this.stopLockStateSubscription(lock);
+      lock.overlay.detach();
+    });
     this.locks.clear();
     this.actionHandlers.forEach((actionHandler, directive) => this.removeActionHandler(directive, actionHandler));
     this.refreshRetainedReferenceObservers();
