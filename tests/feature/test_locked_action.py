@@ -17,7 +17,7 @@ def test_spark_confirmation_template_renders_for_user_roles(ha, ha_scenario_page
         "card": {
             "type": "custom:uix-forge",
             "forge": {"mold": "card", "sparks": [{"type": "lock", "for": "hui-tile-card $ ha-card", "secure_locks": "test_templated_confirmation"}]},
-            "element": {"type": "tile", "entity": "light.bed_light"},
+            "element": {"type": "tile", "entity": "input_boolean.test_boolean"},
         },
     }
     push_scenario(ha, ha_lovelace_url_path, scenario)
@@ -25,8 +25,10 @@ def test_spark_confirmation_template_renders_for_user_roles(ha, ha_scenario_page
         with ha_scenario_page(scenario) as page:
             goto_scenario(page, ha_url, ha_lovelace_url_path, scenario["view_path"])
             page.locator("[data-uix-forge-lock-id]").first.click()
-            page.get_by_text("Hello", exact=False).first.wait_for(timeout=10000)
-            page.get_by_text("Bed Light", exact=True).last.wait_for(timeout=10000)
+            page.get_by_role("button", name="OK", exact=True).wait_for(timeout=10000)
+            dialog = page.get_by_role("dialog").last.aria_snapshot()
+            assert "Hello" in dialog
+            assert "Test Boolean" in dialog
             page.get_by_role("button", name="OK", exact=True).click()
     finally:
         clear_scenario(ha, ha_lovelace_url_path)
