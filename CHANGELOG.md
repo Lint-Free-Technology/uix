@@ -1,3 +1,10 @@
+## [11.0.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v11.0.0-beta.0...v11.0.0-beta.1) (2027-01-01)
+
+
+### 🐞 Bug Fixes
+
+* Console error and empty state when entity name context applies to entities card. ([#862](https://github.com/Lint-Free-Technology/uix/issues/862)) ([8ada87f](https://github.com/Lint-Free-Technology/uix/commit/8ada87f9870032f970810e8d1b9f875f7c41e166))
+
 ## [11.0.0-beta.0](https://github.com/Lint-Free-Technology/uix/compare/v10.1.0...v11.0.0-beta.0) (2026-12-30)
 
 
