@@ -118,9 +118,12 @@ set_theme_file
 
 from __future__ import annotations
 
+import io
 import os
-from pathlib import Path
+import tarfile
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 import yaml
 from ha_testcontainer.visual.scenario_runner import (
@@ -425,13 +428,62 @@ def _set_theme_file(page: "Page | None", interaction: dict[str, Any], ha: Any = 
         theme_data.update(values)
         content = yaml.safe_dump(themes_data, sort_keys=False)
 
-    _write_config_file(
-        ha,
-        {
-            "path": path,
-            "content": content,
-        },
-    )
+    # HA may reload themes while a file is being written. Replace the file
+    # inside Docker when possible: Docker Desktop's host bind mount can expose
+    # a host-side rename to the container before the new file is available.
+    destination = PurePosixPath(path)
+    temporary = destination.with_name(f".{destination.name}.{uuid4().hex}.tmp")
+    container = ha.get_wrapped_container() if hasattr(ha, "get_wrapped_container") else None
+    docker_client = None
+    if container is None and os.environ.get("HA_CONFIG_DIR"):
+        try:
+            import docker
+        except ImportError:
+            docker = None
+        if docker is not None:
+            try:
+                config_dir = Path(os.environ["HA_CONFIG_DIR"]).resolve()
+                docker_client = docker.from_env()
+                for candidate in docker_client.containers.list():
+                    if any(
+                        mount.get("Destination") == "/config"
+                        and mount.get("Source")
+                        and Path(mount["Source"]).resolve() == config_dir
+                        for mount in candidate.attrs.get("Mounts", [])
+                    ):
+                        container = candidate
+                        break
+            except (docker.errors.DockerException, OSError):
+                # A non-Docker external server can use the host filesystem.
+                container = None
+
+    try:
+        if container is not None:
+            archive = io.BytesIO()
+            data = content.encode("utf-8")
+            with tarfile.open(fileobj=archive, mode="w") as tar:
+                entry = tarfile.TarInfo(str(temporary))
+                entry.size = len(data)
+                entry.mode = 0o644
+                tar.addfile(entry, io.BytesIO(data))
+            try:
+                if not container.put_archive("/config", archive.getvalue()):
+                    raise RuntimeError(f"Unable to upload temporary theme file for {path}")
+                result = container.exec_run(["mv", "-f", f"/config/{temporary}", f"/config/{destination}"])
+                if result.exit_code != 0:
+                    raise RuntimeError(f"Unable to replace theme file {path}: {result.output!r}")
+            finally:
+                container.exec_run(["rm", "-f", f"/config/{temporary}"])
+        else:
+            try:
+                _write_config_file(ha, {"path": str(temporary), "content": content})
+                config_dir = Path(os.environ["HA_CONFIG_DIR"])
+                os.replace(config_dir / str(temporary), config_dir / str(destination))
+            finally:
+                (Path(os.environ["HA_CONFIG_DIR"]) / str(temporary)).unlink(missing_ok=True)
+    finally:
+        if docker_client is not None:
+            docker_client.close()
 
 
 def _mock_history(page: "Page | None", interaction: dict[str, Any], ha: Any = None) -> None:

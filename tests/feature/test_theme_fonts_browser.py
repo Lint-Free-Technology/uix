@@ -9,6 +9,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 FONT = ROOT / 'docs/source/assets/fonts/Beon-Regular.woff2'
+# Use a separate origin so HA's service worker cannot bypass Playwright's routes.
+FONT_ORIGIN = 'https://uix-test-fonts.invalid'
+FONT_HEADERS = {'Access-Control-Allow-Origin': '*'}
 
 
 @pytest.fixture
@@ -19,9 +22,10 @@ def font_page(ha_page, ha_url, ha_lovelace_url_path):
     ], cwd=ROOT, text=True)
     pending = []
     warnings = []
-    ha_page.route('**/uix-test-fonts/**', lambda route: pending.append(route))
+    ha_page.route(f'{FONT_ORIGIN}/**', lambda route: pending.append(route))
     ha_page.on('console', lambda message: warnings.append(message.text) if message.type == 'warning' and message.text.startswith('UIX:') else None)
     ha_page.goto(f'{ha_url}/{ha_lovelace_url_path}')
+    ha_page.wait_for_function("() => !!document.querySelector('home-assistant')?.hass?.themes && window.uixCoordinator?.ready", timeout=15000)
     ha_page.add_script_tag(content=script)
     ha_page.evaluate('window.fontLoader = new UixFontTest.ThemeFonts()')
     yield ha_page, pending, warnings
@@ -31,7 +35,7 @@ def font_page(ha_page, ha_url, ha_lovelace_url_path):
             route.abort()
         except Exception:
             pass
-    ha_page.unroute('**/uix-test-fonts/**')
+    ha_page.unroute(f'{FONT_ORIGIN}/**')
 
 
 def _wait_requests(page, pending, count):
@@ -39,7 +43,8 @@ def _wait_requests(page, pending, count):
         if len(pending) >= count:
             return
         page.wait_for_timeout(50)
-    raise AssertionError(f'Expected {count} font requests, got {len(pending)}')
+    state = page.evaluate("() => ({haReady: !!document.querySelector('home-assistant')?.hass?.themes, uixReady: !!window.uixCoordinator?.ready, fonts: [...document.fonts].filter(face => face.family.startsWith('UIXTest')).map(face => ({family: face.family, status: face.status})), serviceWorker: !!navigator.serviceWorker?.controller})")
+    raise AssertionError(f'Expected {count} font requests, got {len(pending)}; browser state: {state}')
 
 
 def _faces(page):
@@ -51,22 +56,22 @@ def _theme(entries):
 
 
 def _font(family):
-    return {'family': family, 'source': f'url("/uix-test-fonts/{family}.woff2")'}
+    return {'family': family, 'source': f'url("{FONT_ORIGIN}/{family}.woff2")'}
 
 
 def test_fonts_parse_yaml_and_deduplicate_variants(font_page):
     page, pending, warnings = font_page
     yaml = '''
 UIXTestDashboard:
-  source: url("/uix-test-fonts/regular.woff2") format("woff2")
+  source: url("https://uix-test-fonts.invalid/regular.woff2") format("woff2")
   descriptors: {weight: 400, style: normal}
 regular-duplicate:
   family: UIXTestDashboard
-  source: url("/uix-test-fonts/regular.woff2") format("woff2")
+  source: url("https://uix-test-fonts.invalid/regular.woff2") format("woff2")
   descriptors: {style: normal, weight: "400"}
 bold:
   family: UIXTestDashboard
-  source: url("/uix-test-fonts/bold.woff2")
+  source: url("https://uix-test-fonts.invalid/bold.woff2")
   descriptors: {weight: "700"}
 '''
     config = {'theme': 'Test', 'themes': {'Test': {'uix-fonts': yaml}}}
@@ -75,7 +80,7 @@ bold:
     assert [(face['family'], face['weight']) for face in _faces(page)] == [('UIXTestDashboard', '400'), ('UIXTestDashboard', '700')]
     assert len(pending) == 2
     for route in pending[:]:
-        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     pending.clear()
     page.wait_for_function("() => [...document.fonts].filter(f => f.family === 'UIXTestDashboard').every(f => f.status === 'loaded')")
     assert not warnings
@@ -90,7 +95,7 @@ def test_theme_switch_removes_pending_fonts_without_removing_external_faces(font
     _wait_requests(page, pending, 3)
     assert [face['family'] for face in _faces(page)] == ['UIXTestExternal', 'UIXTestShared', 'UIXTestNew']
     for route in pending[:]:
-        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     pending.clear()
     page.evaluate("fontLoader.update({theme:'default',themes:{}})")
     assert [face['family'] for face in _faces(page)] == ['UIXTestExternal']
@@ -110,7 +115,7 @@ def test_invalid_entries_failed_download_and_retry(font_page):
         if 'UIXTestBroken' in route.request.url:
             route.abort('failed')
         else:
-            route.fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+            route.fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     pending.clear()
     page.wait_for_function("() => [...document.fonts].filter(f => f.family === 'UIXTestGood').every(f => f.status === 'loaded') && ![...document.fonts].some(f => f.family === 'UIXTestBroken')")
     assert [face['family'] for face in _faces(page)] == ['UIXTestGood']
@@ -119,7 +124,7 @@ def test_invalid_entries_failed_download_and_retry(font_page):
     assert len(pending) == 0
     page.evaluate('config => fontLoader.update(config, true)', config)
     _wait_requests(page, pending, 1)
-    pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+    pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestBroken' && f.status === 'loaded')")
     assert len(_faces(page)) == 2
     page.evaluate("fontLoader.update({theme:'Test',themes:{Test:{'uix-fonts':'['}}})")
@@ -144,7 +149,7 @@ def test_stale_font_failure_does_not_remove_replacement(font_page):
     page.wait_for_function("() => !!window.releaseOldFontFailure")
     page.evaluate("config => { fontLoader.update({theme: 'default', themes: {}}); fontLoader.update(config); }", config)
     _wait_requests(page, pending, 1)
-    pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+    pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     page.evaluate("window.releaseOldFontFailure()")
     page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestSame' && f.status === 'loaded')")
     assert [face['family'] for face in _faces(page)] == ['UIXTestSame']
@@ -175,7 +180,7 @@ def test_theme_aliases_modes_reload_and_default(font_page):
     page.evaluate("fontConfig.darkMode = false; fontConfig.theme = 'default'; fontLoader.update(fontConfig)")
     assert [face['family'] for face in _faces(page)] == ['UIXTestLight']
     for route in pending[:]:
-        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        route.fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
     pending.clear()
 
 
@@ -203,7 +208,7 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
         set_theme(ha, theme)
         page.reload()
         _wait_requests(page, pending, 1)
-        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcher' && f.status === 'loaded')", timeout=15000)
         page.evaluate("window.initialWatcherFont = [...document.fonts].find(f => f.family === 'UIXTestWatcher')")
         assert ha.api('POST', 'services/input_boolean/turn_on', json={'entity_id': 'input_boolean.test_boolean'}).ok
@@ -211,7 +216,7 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
         assert page.evaluate("[...document.fonts].find(f => f.family === 'UIXTestWatcher') === window.initialWatcherFont")
         update_theme('UIXTestWatcherNext')
         _wait_requests(page, pending, 1)
-        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcherNext' && f.status === 'loaded')", timeout=15000)
         assert not any(face['family'] == 'UIXTestWatcher' for face in _faces(page))
         update_theme('UIXTestWatcherRetry')
@@ -220,7 +225,7 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
         page.wait_for_function("() => ![...document.fonts].some(f => f.family === 'UIXTestWatcherRetry')", timeout=15000)
         page.evaluate("document.querySelector('home-assistant').dispatchEvent(new Event('settheme'))")
         _wait_requests(page, pending, 1)
-        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcherRetry' && f.status === 'loaded')", timeout=15000)
         update_theme('UIXTestWatcherFrame')
         _wait_requests(page, pending, 1)
@@ -228,7 +233,7 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
         page.wait_for_function("() => ![...document.fonts].some(f => f.family === 'UIXTestWatcherFrame')", timeout=15000)
         page.evaluate("window.dispatchEvent(new Event('uix-frame-hass-update'))")
         _wait_requests(page, pending, 1)
-        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcherFrame' && f.status === 'loaded')", timeout=15000)
         update_theme('UIXTestWatcherReload')
         _wait_requests(page, pending, 1)
@@ -236,7 +241,7 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
         page.wait_for_function("() => ![...document.fonts].some(f => f.family === 'UIXTestWatcherReload')", timeout=15000)
         assert ha.api('POST', 'services/frontend/reload_themes', json={}).ok
         _wait_requests(page, pending, 1)
-        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2')
+        pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcherReload' && f.status === 'loaded')", timeout=15000)
     finally:
         ha.api('POST', 'services/input_boolean/turn_off', json={'entity_id': 'input_boolean.test_boolean'})

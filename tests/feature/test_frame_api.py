@@ -16,6 +16,7 @@ def frame_api(ha_page, ha_url, ha_lovelace_url_path):
         "--bundle", "--platform=browser", "--format=iife", "--global-name=UixFrameApiTest",
     ], cwd=ROOT, text=True)
     ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => !!document.querySelector('home-assistant')?.hass?.themes", timeout=15000)
     ha_page.add_script_tag(content=fixture)
     return ha_page
 

@@ -17,13 +17,18 @@ def test_forge_releases_skeleton_after_template_result(ha, ha_page, ha_url, ha_l
     ha_page.wait_for_function("() => window.uixCoordinator?.ready && document.querySelector('home-assistant')?.hass?.connection && customElements.get('uix-forge') && customElements.get('ha-skeleton-overlay') && customElements.get('ha-skeleton')", timeout=15000)
     ha_page.evaluate("""config => {
       const connection = document.querySelector('home-assistant').hass.connection;
-      const subscribe = connection.subscribeMessage.bind(connection);
+      const original = connection.subscribeMessage;
+      const subscribe = original.bind(connection);
+      window.uixSkeletonTest = {connection, original, released: false};
       window.uixSkeletonPending = [];
       connection.subscribeMessage = (callback, message, ...args) => {
         if (message.type !== 'render_template' || !message.template?.includes('uix_skeleton_probe')) {
           return subscribe(callback, message, ...args);
         }
-        return subscribe(result => window.uixSkeletonPending.push(() => callback(result)), message, ...args);
+        return subscribe(result => {
+          if (window.uixSkeletonTest.released) callback(result);
+          else window.uixSkeletonPending.push(() => callback(result));
+        }, message, ...args);
       };
       const overlay = document.createElement('ha-skeleton-overlay');
       overlay.id = 'uix-skeleton-test-overlay';
@@ -55,7 +60,7 @@ def test_forge_releases_skeleton_after_template_result(ha, ha_page, ha_url, ha_l
           wrapperHidden: !!el.forgedElement?.hidden, moldHidden: el.mold?.hidden(), configHidden: el.forgeConfig?.hidden})""")
         assert state["loading"] is (not hidden), state
         assert forge.evaluate("el => el.hidden") is hidden
-        ha_page.evaluate("window.uixSkeletonPending.splice(0).forEach(release => release())")
+        ha_page.evaluate("() => {window.uixSkeletonTest.released = true; window.uixSkeletonPending.splice(0).forEach(release => release());}")
         ha_page.wait_for_function("el => el.templatesReady && !el.isSkeletonLoading", arg=forge.element_handle(), timeout=15000)
         assert forge.evaluate("el => !!el.forgedElement") is True
         if mold == "card" and not hidden:
@@ -65,7 +70,7 @@ def test_forge_releases_skeleton_after_template_result(ha, ha_page, ha_url, ha_l
                 {"loading": False, "bubbles": True, "composed": True},
             ]
     finally:
-        ha_page.evaluate("document.getElementById('uix-skeleton-test-overlay')?.remove()")
+        ha_page.evaluate("() => {const t=window.uixSkeletonTest; if (t) t.connection.subscribeMessage=t.original; document.getElementById('uix-skeleton-test-overlay')?.remove();}")
 
 
 @pytest.mark.parametrize(("grid", "expected"), [
