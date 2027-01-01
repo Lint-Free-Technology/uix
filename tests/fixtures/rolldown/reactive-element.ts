@@ -18,11 +18,14 @@ class Probe extends ReactiveElement {
 
   setTab(value: string) { this._tab = value; }
   setConfig(value: Record<string, unknown>) { this._config = value; }
+  startUpdating() { this.enableUpdating(true); }
 }
+
+if (!customElements.get("uix-reactivity-probe")) customElements.define("uix-reactivity-probe", Probe);
 
 export async function checkReactivity() {
   const probe = new Probe();
-  probe.enableUpdating(true);
+  probe.startUpdating();
   await probe.updateComplete;
   const initial = {
     badge: probe.badge,

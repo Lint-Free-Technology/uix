@@ -51,6 +51,43 @@ def test_dashboard_panel_context_tracks_global_theme(ha, ha_page, ha_url, ha_lov
         clear_scenario(ha, ha_lovelace_url_path)
 
 
+def test_embedded_panel_context_follows_real_theme_updates(ha, ha_page, ha_url, ha_lovelace_url_path):
+    script = subprocess.check_output([
+        str(REPO_ROOT / "node_modules/.bin/esbuild"), "tests/fixtures/panel-context-browser.ts",
+        "--bundle", "--platform=browser", "--format=iife", "--global-name=UixPanelContextTest",
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready", timeout=15000)
+    ha_page.evaluate("""() => {
+      window.uixCoordinator.setStyleFramePanelsOverride(true);
+      history.pushState(null, '', '/test-custom-panel');
+      window.dispatchEvent(new Event('location-changed'));
+    }""")
+    handle = ha_page.locator("ha-panel-custom iframe").first.element_handle(timeout=15000)
+    ha_page.wait_for_function("frame => !!frame.contentWindow?.uixFrameOptions?.hass && !!frame.contentDocument?.querySelector('test-custom-panel')", arg=handle, timeout=15000)
+    frame = handle.content_frame()
+    frame.add_script_tag(content=script)
+    frame.evaluate("window.dispatchEvent(new Event('uix-bootstrap'))")
+    state = frame.evaluate("() => UixPanelContextTest.getPanelState()")
+    assert "globalTheme" in state["panel"]
+    frame.evaluate("""() => {
+      window.testPanelUpdates = 0;
+      document.addEventListener('uix-update', event => { if (event.detail?.variablesChanged) window.testPanelUpdates++; });
+    }""")
+    try:
+        set_theme(ha, "uix-custom-panel-theme")
+        frame.wait_for_function("() => UixPanelContextTest.getKnownPanelState().panel.globalTheme === 'uix-custom-panel-theme'", timeout=15000)
+        assert frame.evaluate("UixPanelContextTest.getKnownPanelState().panel.globalTheme") == "uix-custom-panel-theme"
+        before = frame.evaluate("window.testPanelUpdates")
+        assert ha.api("POST", "services/input_boolean/turn_on", json={"entity_id": "input_boolean.test_boolean"}).ok
+        frame.wait_for_function("() => window.uixFrameOptions.hass.states['input_boolean.test_boolean']?.state === 'on'", timeout=15000)
+        frame.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert frame.evaluate("window.testPanelUpdates") == before
+    finally:
+        ha.api("POST", "services/input_boolean/turn_off", json={"entity_id": "input_boolean.test_boolean"})
+        reset_theme(ha)
+
+
 def test_panel_context_uses_live_root_hass() -> None:
     subprocess.run(
         ["node", str(REPO_ROOT / "tests" / "feature" / "fixtures" / "legacy_node_regressions" / "panel_context_hass_regression.cjs")],

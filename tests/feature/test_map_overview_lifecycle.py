@@ -37,5 +37,5 @@ def test_map_overview_refreshes_and_resubscribes_after_reconnection(ha_page, map
 @pytest.mark.xfail(reason="Detached map render re-registers image callbacks: https://github.com/Lint-Free-Technology/uix/issues/866", strict=True)
 def test_detached_map_does_not_reregister_image_callbacks(ha_page, map_overview):
     overview, _ = map_overview
-    overview.evaluate("el => el.remove()")
-    ha_page.wait_for_function("() => !window.testMap._uixMapOverviewImageVars && !window.uixCoordinator._imageForEntityCallbacks.get('--uix-image-for-person_james_bond_007', window.testMap)", timeout=3000)
+    overview.evaluate("async el => { el.requestUpdate(); el.remove(); await el.updateComplete; }")
+    assert ha_page.evaluate("() => !window.testMap._uixMapOverviewImageVars && !window.uixCoordinator._imageForEntityCallbacks.get('--uix-image-for-person_james_bond_007', window.testMap)")
