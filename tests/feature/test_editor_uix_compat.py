@@ -21,6 +21,7 @@ def test_real_card_editor_preserves_uix_when_reordering_entities(ha, ha_page, ha
         editor = ha_page.locator("hui-dialog-edit-card hui-card-element-editor").first
         editor.wait_for(state="attached", timeout=15000)
         ha_page.wait_for_function("el => el.value && el.value.type === 'entities'", arg=editor.element_handle())
+        assert editor.evaluate("el => el._isForgeCard()") is False
         ha_page.wait_for_function("el => el._configElement && el._configElement._uixData", arg=editor.element_handle())
         editor_data = editor.evaluate("el => ({saved: el._configElement._uixData, original: el.value})")
         assert editor_data["saved"]["uix"] == source["uix"]
@@ -59,6 +60,7 @@ def test_real_badge_editor_preserves_uix_when_config_changes(ha, ha_page, ha_url
         editor = ha_page.locator("hui-dialog-edit-badge hui-badge-element-editor").first
         editor.wait_for(state="attached", timeout=15000)
         ha_page.wait_for_function("el => el.value && el.value.type === 'entity'", arg=editor.element_handle())
+        assert editor.evaluate("el => el._isForgeBadge()") is False
         ha_page.wait_for_function("el => el._configElement && el._configElement._uixData", arg=editor.element_handle())
         editor_data = editor.evaluate("el => ({saved: el._configElement._uixData, original: el.value})")
         assert editor_data["saved"]["uix"] == source["uix"]
