@@ -1,62 +1,40 @@
-"""Regression coverage for applying a local Home Assistant theme."""
+"""Applying local themes with Home Assistant's real theme helper."""
 
 import subprocess
 from pathlib import Path
 
 
-def test_frontend_theme_application_uses_current_themes_and_restores_target_state():
-    repo_root = Path(__file__).resolve().parents[2]
-    subprocess.run(
-        [
-            "node",
-            "-e",
-            r"""
-const assert = require('assert');
-const fs = require('fs');
-const esbuild = require('esbuild');
-const source = fs.readFileSync('src/helpers/frontend_themes.ts', 'utf8');
-const { code } = esbuild.transformSync(source, { loader: 'ts', format: 'cjs' });
-const current = { themes: { theme: 'global', themes: { local: {} } } };
-let calls = [];
-let fail = false;
-global.customElements = { get: () => true };
-global.document = { createElement: () => ({
-  _applyTheme() {
-    if (!this._themes) return;
-    calls.push({ themes: this._themes, theme: this.theme });
-    if (fail) throw new Error('apply failed');
-  },
-}) };
-const moduleObj = { exports: {} };
-new Function('require', 'module', 'exports', code)(
-  (name) => { if (name === './hass') return { hass: async () => current }; throw new Error(name); },
-  moduleObj, moduleObj.exports,
-);
-async function main() {
-  const target = {};
-  assert.strictEqual(await moduleObj.exports.applyFrontendThemeOnElement(target, 'local'), true);
-  assert.deepStrictEqual(calls.pop(), { themes: current.themes, theme: 'local' });
-  assert.strictEqual(Object.hasOwnProperty.call(target, '_themes'), false);
+ROOT = Path(__file__).resolve().parents[2]
 
-  const original = { existing: true };
-  Object.defineProperty(target, '_themes', { value: original, writable: true, configurable: false });
-  assert.strictEqual(await moduleObj.exports.applyFrontendThemeOnElement(target, undefined), true);
-  assert.deepStrictEqual(calls.pop(), { themes: current.themes, theme: undefined });
-  assert.strictEqual(target._themes, original);
 
-  fail = true;
-  const originalError = console.error;
-  console.error = () => {};
-  try {
-    assert.strictEqual(await moduleObj.exports.applyFrontendThemeOnElement(target, 'local'), false);
-    assert.strictEqual(target._themes, original);
-  } finally {
-    console.error = originalError;
-  }
-}
-main().catch((error) => { console.error(error); process.exitCode = 1; });
-""",
-        ],
-        cwd=repo_root,
-        check=True,
-    )
+def test_frontend_theme_application_uses_current_themes_and_restores_target_state(ha_page, ha_url, ha_lovelace_url_path):
+    script = subprocess.check_output([
+        str(ROOT / "node_modules" / ".bin" / "esbuild"), "tests/fixtures/frontend-themes-browser.ts",
+        "--bundle", "--platform=browser", "--format=iife", "--global-name=UixFrontendThemeTest",
+    ], cwd=ROOT, text=True)
+    ha_page.goto(f"{ha_url}/{ha_lovelace_url_path}")
+    ha_page.wait_for_function("() => !!customElements.get('hui-view-container') && !!document.querySelector('home-assistant')?.hass?.themes", timeout=15000)
+    ha_page.add_script_tag(content=script)
+    result = ha_page.evaluate("""async () => {
+      const target = document.createElement('div');
+      document.body.append(target);
+      const first = await UixFrontendThemeTest.applyFrontendThemeOnElement(target, 'uix-global-blue');
+      const firstColor = target.style.getPropertyValue('--primary-color');
+      const firstOwnsThemes = Object.prototype.hasOwnProperty.call(target, '_themes');
+      const original = {existing: true};
+      Object.defineProperty(target, '_themes', {value: original, writable: true, configurable: false});
+      const second = await UixFrontendThemeTest.applyFrontendThemeOnElement(target, 'uix-global-blue');
+      const restored = target._themes === original;
+      target.style.setProperty = () => { throw new Error('injected style failure'); };
+      const failed = await UixFrontendThemeTest.applyFrontendThemeOnElement(target, 'uix-global-blue');
+      const restoredAfterFailure = target._themes === original;
+      target.remove();
+      return {first, firstColor, firstOwnsThemes, second, restored, failed, restoredAfterFailure};
+    }""")
+    assert result["first"] is True
+    assert result["firstColor"]
+    assert result["firstOwnsThemes"] is False
+    assert result["second"] is True
+    assert result["restored"] is True
+    assert result["failed"] is False
+    assert result["restoredAfterFailure"] is True

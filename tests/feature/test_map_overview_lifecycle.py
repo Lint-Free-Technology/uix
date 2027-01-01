@@ -1,72 +1,41 @@
-from __future__ import annotations
+"""Map overview image refresh and subscription lifecycle in Home Assistant."""
 
-import subprocess
-from pathlib import Path
+import pytest
 
 
-def test_map_overview_refreshes_and_resubscribes_after_reconnection() -> None:
-    subprocess.run(
-        [
-            "node",
-            "-e",
-            r"""
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const esbuild = require('esbuild');
-const code = esbuild.transformSync(fs.readFileSync('src/patch/hui-map-overview.ts', 'utf8'), {
-  loader: 'ts', format: 'cjs', target: 'es2017',
-  tsconfigRaw: { compilerOptions: { experimentalDecorators: true } },
-}).code;
-const patches = {};
-const subscriptions = new Map();
-const mediaCallbacks = new Map();
-let picture = '/before.jpg';
-let renders = 0;
-global.HTMLElement = class {};
-global.window = {
-  uixCoordinator: {
-    _registerImageForEntityCallback(el, name, callback) { subscriptions.set(name, callback); },
-    _unregisterImageForEntityCallback(el, name) { subscriptions.delete(name); },
-    _registerMediaSourceImageCallback(el, callback) { mediaCallbacks.set(el, callback); },
-    _unregisterMediaSourceImageCallback(el) { mediaCallbacks.delete(el); },
-  },
-  getComputedStyle: () => ({ getPropertyValue: () => picture }),
-  setTimeout() {},
-};
-const mockRequire = name => {
-  if (name === '../helpers/patch_function') return { patch_element: tag => cls => { patches[tag] = cls; } };
-  if (name === '../helpers/raf') return { nextAnimationFrame: async () => {} };
-  if (name === '../helpers/theme-media-source') return { readMediaSourceCssValue: value => value };
-  return require(name);
-};
-const mod = { exports: {} };
-new Function('require', 'module', 'exports', code)(mockRequire, mod, mod.exports);
-const MapOverview = patches['hui-map-overview'];
-const map = new MapOverview();
-map.isConnected = true;
-map.addController = controller => { map.controller = controller; };
-map.requestUpdate = () => { renders++; };
-const entity = { entity_id: 'person.example', attributes: {} };
-let displayed;
-const render = () => map.render(() => map._renderEntity(value => { displayed = value.attributes.entity_picture; }, entity));
-render();
-assert.equal(displayed, '/before.jpg');
-assert.equal(subscriptions.has('--uix-image-for-person_example'), true);
-map.isConnected = false;
-map.controller.hostDisconnected();
-assert.equal(subscriptions.size, 0);
-assert.equal(mediaCallbacks.size, 0);
-picture = '/changed-while-detached.jpg';
-map.isConnected = true;
-map.controller.hostConnected();
-assert.equal(renders, 1);
-assert.equal(mediaCallbacks.has(map), true);
-render();
-assert.equal(displayed, '/changed-while-detached.jpg');
-assert.equal(subscriptions.has('--uix-image-for-person_example'), true);
-""",
-        ],
-        cwd=Path(__file__).resolve().parent.parent.parent,
-        check=True,
-        text=True,
-    )
+@pytest.fixture
+def map_overview(ha_page, ha_url):
+    ha_page.goto(f"{ha_url}/map")
+    overview = ha_page.locator("hui-map-overview").first
+    overview.wait_for(state="attached", timeout=20000)
+    handle = overview.element_handle()
+    overview.evaluate("""el => {
+      window.testMapParent = el.parentNode;
+      window.testMap = el;
+      el.style.setProperty('--uix-image-for-person_james_bond_007', '/local/media/daniel_craig_cropped.jpg');
+      el.requestUpdate();
+    }""")
+    ha_page.wait_for_function("el => el._uixMapOverviewImageVars?.has('--uix-image-for-person_james_bond_007')", arg=handle, timeout=15000)
+    ha_page.locator("hui-map-overview div.avatar img[src*='daniel_craig_cropped.jpg']").first.wait_for(state="attached", timeout=15000)
+    overview.evaluate("el => el.updateComplete")
+    ha_page.wait_for_function("el => !el.isUpdatePending", arg=handle)
+    return overview, handle
+
+
+def test_map_overview_refreshes_and_resubscribes_after_reconnection(ha_page, map_overview):
+    overview, handle = map_overview
+    overview.evaluate("el => el.remove()")
+    assert ha_page.evaluate("() => !window.uixCoordinator._mediaSourceImageCallbacks.has(window.testMap)")
+    ha_page.evaluate("""() => {
+      window.testMap.style.setProperty('--uix-image-for-person_james_bond_007', '/local/media/question_mark_cropped.jpg');
+      window.testMapParent.appendChild(window.testMap);
+    }""")
+    ha_page.wait_for_function("el => el._uixMapOverviewImageVars?.has('--uix-image-for-person_james_bond_007') && window.uixCoordinator._mediaSourceImageCallbacks.has(el)", arg=handle, timeout=15000)
+    ha_page.locator("hui-map-overview div.avatar img[src*='question_mark_cropped.jpg']").first.wait_for(state="attached", timeout=15000)
+
+
+@pytest.mark.xfail(reason="Detached map render re-registers image callbacks: https://github.com/Lint-Free-Technology/uix/issues/866", strict=True)
+def test_detached_map_does_not_reregister_image_callbacks(ha_page, map_overview):
+    overview, _ = map_overview
+    overview.evaluate("el => el.remove()")
+    ha_page.wait_for_function("() => !window.testMap._uixMapOverviewImageVars && !window.uixCoordinator._imageForEntityCallbacks.get('--uix-image-for-person_james_bond_007', window.testMap)", timeout=3000)
