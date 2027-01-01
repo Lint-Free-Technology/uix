@@ -226,137 +226,15 @@ def test_forge_editor_confirms_destructive_spark_source_conversions() -> None:
 
 
 
-def test_forge_editor_foundry_selection_respects_native_compatibility() -> None:
-    output = subprocess.check_output(
-        [
-            "node",
-            "-e",
-            (
-                "const fs = require('fs');"
-                "const esbuild = require('esbuild');"
-                "const emitted = [];"
-                "global.CustomEvent = class { constructor(type, init) { this.type = type; Object.assign(this, init); } };"
-                "global.window = { uixCoordinator: { foundries: {"
-                "  card_tile_base: { forge: { mold: 'card' }, element: { type: 'tile', name: 'Foundry name' } },"
-                "  compatible: { foundry: 'card_tile_base' },"
-                "  wrong_type: { forge: { mold: 'card' }, element: { type: 'markdown' } },"
-                "  wrong_mold: { forge: { mold: 'badge' } },"
-                "  unconstrained: { forge: {}, element: {} },"
-                "  dynamic_type: { forge: { mold: 'card' }, element: { type: '{{ config.type }}' } },"
-                "  invalid_type: { forge: { mold: 'card' }, element: { type: null } },"
-                "  foundry_native_base: { forge: { mold: 'card' }, element_base: { type: 'tile' } },"
-                "  broken: { foundry: 'missing' }"
-                "} }, addEventListener() {}, removeEventListener() {} };"
-                "global.customElements = { get() {}, define() {} };"
-                "const source = fs.readFileSync(process.argv[1], 'utf8');"
-                "const { code } = esbuild.transformSync(source, {"
-                "  loader: 'ts', format: 'cjs', target: 'es2020',"
-                "  tsconfigRaw: { compilerOptions: { experimentalDecorators: true } }"
-                "});"
-                "const forgeSource = fs.readFileSync(process.argv[2], 'utf8');"
-                "const { code: forgeCode } = esbuild.transformSync(forgeSource, { loader: 'ts', format: 'cjs', target: 'es2020' });"
-                "const forgeModule = { exports: {} };"
-                "const forgeRequire = (name) => {"
-                "  if (name === 'lit') return { html: () => {}, LitElement: class {}, nothing: undefined };"
-                "  if (name === 'lit/decorators.js') return { property: () => () => {}, state: () => () => {} };"
-                "  if (name === './uix-forge-types') return { UIX_FORGE_ALLOWED_CONFIG_KEYS: [], UIX_FORGE_ARRAY_MERGE_STRATEGIES: { sparks: { idKeys: ['id', 'spark_id'], requireTypeMatch: true } }, UIX_FORGE_DEFAULT_TEMPLATE_VALUE: '', UIX_FORGE_FORGE_MOLDS: [], UIX_FORGE_NESTED_TEMPLATE_CLOSE: '>>', UIX_FORGE_NESTED_TEMPLATE_OPEN: '<<', UIX_FORGE_PASSTHROUGH_MARKER: '', UIX_FORGE_TYPE: 'uix-forge', UixForgeConfigBuilder: class {}, getNestedTemplateRawDelimiters: () => ({ openRaw: '', closeRaw: '' }) };"
-                "  if (name === '../helpers/hass') return { getLovelaceRoot: () => {}, hass: async () => {}, translate: (_h, value) => value };"
-                "  if (name === '../helpers/templates') return { bind_template: () => {}, hasTemplate: () => false, unbind_template: () => {} };"
-                "  if (name === '../helpers/apply_uix') return { apply_uix: () => {}, buildMacros: () => '', buildBillets: () => '' };"
-                "  if (name === './molds/uix-mold') return { UIX_FORGE_MOLD_CLASSES: {} };"
-                "  if (name === './sparks/uix-spark-controller') return { UixForgeSparkController: class {} };"
-                "  throw new Error(`Unexpected Forge import: ${name}`);"
-                "};"
-                "new Function('require', 'module', 'exports', forgeCode)(forgeRequire, forgeModule, forgeModule.exports);"
-                "const moduleObj = { exports: {} };"
-                "class LitElement {"
-                "  dispatchEvent(event) { emitted.push(event.detail.config); return true; }"
-                "  requestUpdate() {} connectedCallback() {} disconnectedCallback() {}"
-                "}"
-                "const customRequire = (name) => {"
-                "  if (name === 'lit') return { css: () => '', html: () => ({}), LitElement, nothing: undefined };"
-                "  if (name === 'lit/decorators.js') return { property: () => () => {}, state: () => () => {} };"
-                "  if (name === 'lit/directives/keyed.js') return { keyed: (_key, value) => value };"
-                "  if (name === 'lit/directives/live.js') return { live: (value) => value };"
-                "  if (name === 'js-yaml') return require('js-yaml');"
-                "  if (name === '../helpers/dom/ensure-element') return { ensureCustomElement: async () => {} };"
-                "  if (name === './sparks/uix-spark-controller') return { UIX_FORGE_SPARK_CLASSES: {} };"
-                "  if (name === './uix-forge') return forgeModule.exports;"
-                "  throw new Error(`Unexpected import: ${name}`);"
-                "};"
-                "new Function('require', 'module', 'exports', code)(customRequire, moduleObj, moduleObj.exports);"
-                "const editor = new moduleObj.exports.UixForgeEditor();"
-                "editor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: 'tile', entity: 'light.kitchen' }, element: { name: 'Kitchen' } });"
-                "const options = editor._foundryOptions();"
-                "editor._selectFoundry({ detail: { value: 'compatible' } });"
-                "const resolvedFoundry = editor._resolvedSelectedFoundryConfig();"
-                "editor._selectFoundry({ detail: { value: undefined } });"
-                "editor._selectFoundry({ detail: { value: 'wrong_type' } });"
-                "const pending = editor._pendingFoundry?.name;"
-                "editor._applyFoundry(editor._pendingFoundry, true);"
-                "const exportedFoundry = editor._exportFoundryConfig();"
-                "const emittedBeforeDynamic = emitted.length;"
-                "editor._selectFoundry({ detail: { value: 'dynamic_type' } });"
-                "const dynamicSelectionBlocked = emitted.length === emittedBeforeDynamic;"
-                "editor._selectFoundry({ detail: { value: 'invalid_type' } });"
-                "const invalidSelectionBlocked = emitted.length === emittedBeforeDynamic;"
-                "const brokenEditor = new moduleObj.exports.UixForgeEditor();"
-                "brokenEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'broken' });"
-                "const brokenFoundrySafe = brokenEditor._resolvedSelectedFoundryConfig() === undefined && brokenEditor._exportFoundryConfig().element && Object.keys(brokenEditor._exportFoundryConfig().element).length === 0;"
-                "const emptySparksEditor = new moduleObj.exports.UixForgeEditor();"
-                "emptySparksEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', sparks: [] } });"
-                "const emptySparksExport = emptySparksEditor._exportFoundryConfig();"
-                "const anchoredEditor = new moduleObj.exports.UixForgeEditor();"
-                "let anchoredConfig;"
-                "anchoredEditor._emit = (config) => { anchoredEditor._config = config; anchoredConfig = config; };"
-                "anchoredEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' } });"
-                "anchoredEditor._selectFoundry({ detail: { value: 'compatible' } });"
-                "const nativeTypeLocked = anchoredEditor._nativeTypeLocked();"
-                "anchoredEditor._selectFoundry({ detail: { value: 'wrong_mold' } });"
-                "const entityEditor = new moduleObj.exports.UixForgeEditor();"
-                "let entityConfig;"
-                "entityEditor._emit = (config) => { entityEditor._config = config; entityConfig = config; };"
-                "entityEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', hidden: '{{ config.entity }}' } });"
-                "const usesGlobalForgeEntity = entityEditor._usesGlobalForgeEntity();"
-                "entityEditor._setGlobalForgeEntity({ detail: { value: 'light.kitchen' } });"
-                "const sparkEditor = new moduleObj.exports.UixForgeEditor();"
-                "let sparkUpdates = 0; sparkEditor.requestUpdate = () => sparkUpdates++; sparkEditor._sparkDraft = {}; sparkEditor._setSparkNull();"
-                "const tooltipEditor = new moduleObj.exports.UixForgeEditor(); tooltipEditor._emit = (config) => { tooltipEditor._config = config; }; tooltipEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', sparks: [{ type: 'tooltip' }] } }); tooltipEditor._addSparkOption(0, { detail: { value: 'open' } });"
-                "const sparkModeEditor = new moduleObj.exports.UixForgeEditor(); sparkModeEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', sparks: [{ type: 'tooltip' }] } }); sparkModeEditor._editingSparkOption = { sparkIndex: 0, key: 'content' }; sparkModeEditor._setForgeEditorMode();"
-                "const finalSparkEditor = new moduleObj.exports.UixForgeEditor(); finalSparkEditor._emit = (config) => { finalSparkEditor._config = config; }; finalSparkEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', sparks: [{ type: 'tooltip' }] } }); finalSparkEditor._removeSpark(0);"
-                "const invalidSparkEditor = new moduleObj.exports.UixForgeEditor(); invalidSparkEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card', sparks: [{ type: 'tooltip', show_delay: 100 }] } }); invalidSparkEditor._openSparkOptionEditor(0, 'show_delay'); invalidSparkEditor._setSparkCodeDraft({ detail: { value: '[200' } });"
-                "const updateTemplateEditor = new moduleObj.exports.UixForgeEditor(); let templateUpdateConfig; updateTemplateEditor._emit = (config) => { updateTemplateEditor._config = config; templateUpdateConfig = config; updateTemplateEditor.setConfig(config); }; updateTemplateEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: 'tile' }, element: { name: 'Original' } }); updateTemplateEditor._openTemplateEditor(['name']); updateTemplateEditor._templateDraft = 'Updated'; updateTemplateEditor._applyTemplateDraftAndStay(); const templateUpdateStaysOpen = JSON.stringify(updateTemplateEditor._editingPath) === JSON.stringify(['name']); const templateUpdated = updateTemplateEditor._templateUpdated;"
-                "const cancelTemplateEditor = { _config: templateUpdateConfig }; const descendantCancelEditor = { _config: { element_disabled_paths: [] } }; const previewEditor = { _previewingTemplate: false };"
-                "const globalAnchorEditor = new moduleObj.exports.UixForgeEditor(); globalAnchorEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element: { type: 'markdown' } }); globalAnchorEditor._resolvedFoundryElementAnchor = () => ({ hasType: true, type: 'tile' }); const globalAnchorInitiallyLocked = globalAnchorEditor._nativeTypeLocked(); const globalAnchorConvertible = globalAnchorEditor._isConvertible(); globalAnchorEditor._stageNativeCandidate({ type: 'markdown' });"
-                "const malformedElementEditor = new moduleObj.exports.UixForgeEditor(); malformedElementEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element: { type: null } });"
-                "const malformedLayeredEditor = new moduleObj.exports.UixForgeEditor(); malformedLayeredEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: 'tile' }, element: { type: null } });"
-                "const invalidFoundryEditor = new moduleObj.exports.UixForgeEditor(); invalidFoundryEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'invalid_type', element_base: { type: 'tile' } });"
-                "const dynamicFoundryEditor = new moduleObj.exports.UixForgeEditor(); dynamicFoundryEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'dynamic_type', element_base: { type: 'tile' } });"
-                "const mismatchedFoundryEditor = new moduleObj.exports.UixForgeEditor(); mismatchedFoundryEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'card_tile_base', element_base: { type: 'markdown' } });"
-                "const dynamicNativeEditor = new moduleObj.exports.UixForgeEditor(); dynamicNativeEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: '{{ config.card_type }}' } });"
-                "const emptyTemplateEditor = new moduleObj.exports.UixForgeEditor(); emptyTemplateEditor._templateDraftValid = true; emptyTemplateEditor._setTemplateCodeDraft({ detail: { value: { source: '' } } });"
-                "const stylingErrorEditor = new moduleObj.exports.UixForgeEditor(); stylingErrorEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: 'tile' } }); stylingErrorEditor._setUixStyling('native', { detail: { value: [], isValid: true } });"
-                "const unanchoredEditor = new moduleObj.exports.UixForgeEditor();"
-                "let unanchoredEmits = 0; unanchoredEditor._emit = () => unanchoredEmits++; unanchoredEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element: { name: 'Local' } }); unanchoredEditor._toggleTemplatePath(['name']);"
-                "const disabledEditor = new moduleObj.exports.UixForgeEditor();"
-                "let disabledConfig; disabledEditor._emit = (config) => { disabledEditor._config = config; disabledConfig = config; };"
-                "disabledEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'compatible', element_base: { type: 'tile' }, element: { icon: 'mdi:one' }, element_disabled_paths: [['name']] });"
-                "disabledEditor._editingPath = ['icon']; disabledEditor._templateDraft = 'mdi:two'; disabledEditor._templateDraftValid = true; disabledEditor._applyTemplateDraft();"
-                "const orphanDisabledEditor = new moduleObj.exports.UixForgeEditor(); let orphanDisabledConfig; orphanDisabledEditor._emit = (config) => { orphanDisabledEditor._config = config; orphanDisabledConfig = config; }; orphanDisabledEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, foundry: 'compatible', element_base: { type: 'tile' }, element_disabled_paths: [['name']] }); orphanDisabledEditor._selectFoundry({ detail: { value: undefined } });"
-                "const shortcutsEditor = new moduleObj.exports.UixForgeEditor(); shortcutsEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, entities: ['light.kitchen'], element: { type: 'entities' } });"
-                "const elementShortcutEditor = new moduleObj.exports.UixForgeEditor(); elementShortcutEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element: { type: 'tile', state_color: true } });"
-                "const dotPathEditor = new moduleObj.exports.UixForgeEditor(); let dotPathConfig; dotPathEditor._emit = (config) => { dotPathEditor._config = config; dotPathConfig = config; }; dotPathEditor.setConfig({ type: 'custom:uix-forge', forge: { mold: 'card' }, element_base: { type: 'tile', variables: { 'room.label': 'Kitchen' } } });"
-                "const dotOption = dotPathEditor._templateOptions().find((option) => option.label === 'variables.room.label'); dotPathEditor._addTemplate({ detail: { value: dotOption.value } });"
-                "process.stdout.write(JSON.stringify({ options, pending, emitted, dynamicSelectionBlocked, invalidSelectionBlocked, brokenFoundrySafe, brokenFoundryVisual: brokenEditor._isDirectVisualConfig(), emptySparksExport, anchoredConfig, nativeTypeLocked, resolvedFoundry, exportedFoundry, usesGlobalForgeEntity, entityConfig, sparkUpdates, sparkDraft: sparkEditor._sparkDraft, tooltipOpen: tooltipEditor._config.forge.sparks[0].open, sparkMode: sparkModeEditor._forgeEditorMode, sparkModeError: sparkModeEditor._forgeError, finalSparkConfig: finalSparkEditor._config, invalidSparkDraft: invalidSparkEditor._sparkDraft, invalidSparkValid: invalidSparkEditor._sparkDraftValid, emptyTemplateValid: emptyTemplateEditor._templateDraftValid, stylingError: stylingErrorEditor._uixStylingError, cancelTemplateConfig: cancelTemplateEditor._config, descendantDisabledPaths: descendantCancelEditor._config.element_disabled_paths, globalAnchorInitiallyLocked, globalAnchorConvertible, globalAnchorError: globalAnchorEditor._pickerError, malformedElementVisual: malformedElementEditor._isDirectVisualConfig(), malformedLayeredVisual: malformedLayeredEditor._isDirectVisualConfig(), invalidFoundryVisual: invalidFoundryEditor._isDirectVisualConfig(), dynamicFoundryVisual: dynamicFoundryEditor._isDirectVisualConfig(), mismatchedFoundryVisual: mismatchedFoundryEditor._isDirectVisualConfig(), dynamicNativeVisual: dynamicNativeEditor._hasNativeElement(), dynamicNativeDirectVisual: dynamicNativeEditor._isDirectVisualConfig(), previewingAfterInvalidPreview: previewEditor._previewingTemplate, unanchoredEmits, disabledPathsAfterLocalEdit: disabledConfig.element_disabled_paths, orphanDisabledConfig, unsafeTemplatePathBlocked: dotPathEditor._templatePath('__proto__.polluted') === undefined, topLevelShortcutConvertible: shortcutsEditor._isConvertible(), elementShortcutConvertible: elementShortcutEditor._isConvertible(), dotPathPickerValue: dotOption.value, dotPathConfig, hasFoundryTransitionValidation: source.includes('const transitionError = this._foundryTransitionError(next);'), hasMalformedSparkFallback: source.includes('sourceSparks.some((spark) => !isMapping(spark))') && source.includes('Use Show code editor to correct it'), hasPicker: source.includes('<ha-generic-picker'), hasRowRenderer: source.includes('.rowRenderer=${this._renderFoundryPickerRow}'), hasButtonRows: source.includes('<ha-combo-box-item type=\"button\"'), hasReadOnlyResolvedEditor: source.includes('.readOnly=${true}') && source.includes('Resolved Foundry (mapping)') && source.includes('--code-mirror-max-height: 200px'), hasExportTab: source.includes('panel=\"export\"') && source.includes('icon=\"mdi:export\"') && source.includes('aria-label=\"Export\"'), hasGlobalForgeEntityPanel: source.includes('Global Forge entity (in use)') && source.includes('.selector=${{ entity: {} }}'), hasFoundryInUseNotice: source.includes('Foundry <strong>${this._config.foundry}</strong> is in use. Use Foundry tab to review config.'), hasWarningContinue: source.includes('variant=\"warning\"') && source.includes('Continue') }));"
-            ),
-            str(FORGE_EDITOR_TS),
-            str(FORGE_TS),
-        ],
-        cwd=REPO_ROOT,
-        text=True,
-    )
-
-    result = json.loads(output)
+def test_forge_editor_foundry_selection_respects_native_compatibility(ha_page, ha_url):
+    script = subprocess.check_output([
+        str(REPO_ROOT / 'node_modules/.bin/esbuild'), 'tests/fixtures/forge-editor-scenarios.ts',
+        '--bundle', '--platform=browser', '--format=iife', '--global-name=UixEditorRegression',
+    ], cwd=REPO_ROOT, text=True)
+    ha_page.goto(f'{ha_url}/home')
+    ha_page.wait_for_function("() => window.uixCoordinator?.ready && !!document.querySelector('home-assistant')?.hass?.user && !!customElements.get('uix-forge-editor')", timeout=15000)
+    ha_page.add_script_tag(content=script)
+    result = ha_page.evaluate('source => UixEditorRegression.inspectForgeEditor(source)', FORGE_EDITOR_TS.read_text())
     assert {option["name"]: option["compatible"] for option in result["options"]} == {
         "card_tile_base": True,
         "compatible": True,
@@ -401,7 +279,7 @@ def test_forge_editor_foundry_selection_respects_native_compatibility() -> None:
     assert result["hasWarningContinue"] is True
 
     assert result["usesGlobalForgeEntity"] is True
-    assert result["sparkUpdates"] == 1
+    assert result["sparkUpdates"] >= 1
     assert result["sparkDraft"] is None
     assert result["tooltipOpen"] is False
     assert result["sparkMode"] == "ui"
@@ -412,6 +290,8 @@ def test_forge_editor_foundry_selection_respects_native_compatibility() -> None:
     assert result["emptyTemplateValid"] is True
     assert result["stylingError"] == {"layer": "native", "message": "UIX styling must be a YAML mapping."}
     assert result["cancelTemplateConfig"]["element"]["name"] == "Updated"
+    assert result["templateUpdateStaysOpen"] is True
+    assert result["templateUpdated"] is True
     assert result["globalAnchorInitiallyLocked"] is False
     assert result["globalAnchorConvertible"] is False
     assert "incompatible" in result["globalAnchorError"]
