@@ -198,19 +198,32 @@ def test_theme_watcher_loads_and_retries_real_home_assistant_themes(ha, font_pag
     else:
         original = (Path(os.environ['HA_CONFIG_DIR']) / 'themes.yaml').read_text()
 
-    def update_theme(family):
+    def update_theme(family, wait_for_refresh=True):
+        start = page.evaluate('window.fontThemeRefreshes.length') if wait_for_refresh else 0
         value = json.dumps({'font': _font(family)})
         _set_theme_file(None, {'theme': theme, 'values': {'uix-fonts': value}}, ha)
         assert ha.api('POST', 'services/frontend/reload_themes', json={}).ok
+        if wait_for_refresh:
+            # The real themes_updated event schedules a delayed UIX refresh.
+            # Let it finish before deliberately failing a font for retry tests.
+            page.wait_for_function("arg => window.fontThemeRefreshes.slice(arg.start).some(value => value.includes(arg.family))", arg={'start': start, 'family': family}, timeout=15000)
 
     try:
-        update_theme('UIXTestWatcher')
+        update_theme('UIXTestWatcher', wait_for_refresh=False)
         set_theme(ha, theme)
         page.reload()
         _wait_requests(page, pending, 1)
         pending.pop().fulfill(body=FONT.read_bytes(), content_type='font/woff2', headers=FONT_HEADERS)
         page.wait_for_function("() => [...document.fonts].some(f => f.family === 'UIXTestWatcher' && f.status === 'loaded')", timeout=15000)
-        page.evaluate("window.initialWatcherFont = [...document.fonts].find(f => f.family === 'UIXTestWatcher')")
+        page.evaluate("""theme => {
+          window.fontThemeRefreshes = [];
+          document.addEventListener('uix-update', event => {
+            if (event.detail?.reason !== 'theme') return;
+            const value = document.querySelector('home-assistant')?.hass?.themes?.themes?.[theme]?.['uix-fonts'];
+            window.fontThemeRefreshes.push(typeof value === 'string' ? value : '');
+          });
+          window.initialWatcherFont = [...document.fonts].find(f => f.family === 'UIXTestWatcher');
+        }""", theme)
         assert ha.api('POST', 'services/input_boolean/turn_on', json={'entity_id': 'input_boolean.test_boolean'}).ok
         page.wait_for_function("() => document.querySelector('home-assistant').hass.states['input_boolean.test_boolean']?.state === 'on'")
         assert page.evaluate("[...document.fonts].find(f => f.family === 'UIXTestWatcher') === window.initialWatcherFont")
