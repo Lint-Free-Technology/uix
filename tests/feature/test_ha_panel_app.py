@@ -11,7 +11,7 @@ PANEL_APP_TS_PATH = REPO_ROOT / "src" / "patch" / "ha-panel-app.ts"
 
 def test_app_frame_receives_live_root_hass_without_panel_hass() -> None:
     subprocess.run(
-        ["node", str(REPO_ROOT / "tests" / "app_frame_hass_regression.cjs")],
+        ["node", str(REPO_ROOT / "tests" / "feature" / "fixtures" / "legacy_node_regressions" / "app_frame_hass_regression.cjs")],
         cwd=REPO_ROOT,
         check=True,
     )
