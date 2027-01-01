@@ -7,7 +7,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import memoizeOne from "memoize-one";
 import { apiContext, configContext, internationalizationContext, registriesContext, statesContext, formattersContext, computeAreaName, computeDeviceName, localize, copyToClipboard, escapeRegExp, formatDateTimeWithSeconds, haStyle, showAlertDialog, showToast } from "./support";
 import "./renderer";
-type HassEntities = any; type HassEntity = any; type HassEntityAttributeBase = any; type CSSResultGroup = any; type HomeAssistant = any; type HomeAssistantRegistries = any; type HaYamlEditor = any; type HaInput = any; type HaInputSearch = any; type HASSDomTargetEvent<T> = any; type ContextType<T> = any;
+type HassEntities = Record<string, HassEntity>; type HassEntity = any; type HassEntityAttributeBase = any; type CSSResultGroup = any; type HomeAssistant = any; type HomeAssistantRegistries = any; type HaYamlEditor = any; type HaInput = any; type HaInputSearch = any; type HASSDomTargetEvent<T> = any; type ContextType<T> = any;
 // Use virtualizer after threshold to avoid performance issues
 // NOTE: If virtualizer is used when filtered entity state
 // array size is 1, the virtualizer will scroll up the page on
