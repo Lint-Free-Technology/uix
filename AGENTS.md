@@ -87,7 +87,7 @@ Only test if instructed to. Otherwise submit work only.
 
 Every new Python test module must go in `tests/smoke/` or `tests/feature/`. Use smoke for basic startup and essential compatibility checks; use feature for detailed behavior, regression, and integration tests. The existing visual scenario runner and documentation-only runners are separate. Keep the suite layout check in `tests/smoke/test_suite_layout.py` current if these dedicated runners change.
 
-Write new tests in Python using the `ha-testcontainer` fixtures and runners. Do not add standalone JavaScript or Node test suites. Existing Node regression helpers under `tests/feature/fixtures/legacy_node_regressions/` are retained for their existing coverage and are invoked by Python feature tests; replace them with Python and `ha-testcontainer` coverage when practical.
+Write tests in Python using the `ha-testcontainer` fixtures and runners. Do not add Node-based tests, whether standalone scripts or JavaScript executed by a subprocess. Browser-side JavaScript may interact with the real Home Assistant frontend, but assertions should be in Python. Replace remaining legacy Node tests with Python and `ha-testcontainer` coverage; do not remove their existing coverage without a real replacement.
 
 When adding or changing an `ha-testcontainer` extension, explicitly identify it in the final report and PR description. Explain why the extension is needed locally and assess whether its functionality belongs in `ha-testcontainer` itself instead.
 

@@ -13,12 +13,10 @@ SEPARATE_RUNNERS = {
 LEGACY_NODE_HELPERS = {
     "app_frame_hass_regression.cjs",
     "editor_uix_compat_regression.cjs",
-    "forge_badge_preview_regression.cjs",
     "forge_skeleton_regression.cjs",
     "ha_card_skeleton_regression.cjs",
     "panel_context_frame_regression.cjs",
     "panel_context_hass_regression.cjs",
-    "tools_yaml_config_regression.cjs",
     "uix_skeleton_timing_regression.cjs",
 }
 
