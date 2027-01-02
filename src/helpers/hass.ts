@@ -122,12 +122,18 @@ const STATES_CONTEXT = createContext<Record<string, any>>("states");
  * states. Give the element a hass with the new states whenever the states
  * context changes. Older versions keep states as a plain property and
  * provideHass() already delivers each change, so this does nothing there.
- * The element must be connected.
+ * The element must be connected. The subscription ends when the returned
+ * function is called, or at the first update after the element is removed.
  */
 export function provideHassStates(el: HTMLElement, getHass: () => any): () => void {
   let active = true;
   let lastStates: Record<string, any> | undefined;
   let unsubscribe: (() => void) | undefined;
+  const stop = () => {
+    active = false;
+    unsubscribe?.();
+    unsubscribe = undefined;
+  };
   const onStates = (states: Record<string, any>, nextUnsubscribe?: () => void) => {
     if (!active) {
       nextUnsubscribe?.();
@@ -135,6 +141,12 @@ export function provideHassStates(el: HTMLElement, getHass: () => any): () => vo
     }
     if (unsubscribe && unsubscribe !== nextUnsubscribe) unsubscribe();
     unsubscribe = nextUnsubscribe;
+    // The element was removed without stop() being called, e.g. its popover
+    // was detached directly.
+    if (!el.isConnected) {
+      stop();
+      return;
+    }
     const current = getHass();
     if (!states || typeof states !== "object" || states === lastStates || !current) return;
     // Copy the descriptors so the lazy states getter of hass is not read.
@@ -142,14 +154,17 @@ export function provideHassStates(el: HTMLElement, getHass: () => any): () => vo
     if (typeof descriptors.states?.get !== "function") return;
     lastStates = states;
     descriptors.states = { value: states, enumerable: true, writable: true, configurable: true };
-    (el as any).hass = Object.defineProperties({}, descriptors);
+    try {
+      (el as any).hass = Object.defineProperties({}, descriptors);
+    } catch (err) {
+      // A failing card must not stop the update for the other consumers.
+      queueMicrotask(() => {
+        throw err;
+      });
+    }
   };
   el.dispatchEvent(new ContextEvent(STATES_CONTEXT, el, onStates, true));
-  return () => {
-    active = false;
-    unsubscribe?.();
-    unsubscribe = undefined;
-  };
+  return stop;
 }
 
 export async function getLovelaceRoot(document) {
