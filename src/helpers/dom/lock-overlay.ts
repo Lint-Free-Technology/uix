@@ -69,11 +69,12 @@ export class UixLockOverlay {
   private challengeGeneration = 0;
   private lockKey = "";
   private retryState = createLockRetryState();
-  private dynamicTimer: ReturnType<typeof setTimeout> | null = null;
-  private dynamicEnabled = false;
   private accessUnsubscribe: (() => void) | null = null;
   private accessSubscriptionPending = false;
   private accessSubscriptionGeneration = 0;
+  private accessSubscriptionFailed = false;
+  private accessRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private accessRetryDelay = 1000;
   private accessRefreshPending = false;
 
   constructor(private readonly options: LockOverlayOptions) {}
@@ -117,6 +118,10 @@ export class UixLockOverlay {
     }
     void getLockAccessState(this.accessConfig(), this.options.getUser()).then((state) => {
       if (generation !== this.accessGeneration) return;
+      if (this.accessSubscriptionFailed && !this.accessUnsubscribe) {
+        void this.syncAccessSubscription();
+        return;
+      }
       if (preserveState && this.unlocked) {
         this.accessRefreshPending = true;
         return;
@@ -127,20 +132,9 @@ export class UixLockOverlay {
         this.challengeGeneration++;
       }
       this.access = state;
-      this.dynamicEnabled = state.dynamic === true;
       void this.syncAccessSubscription();
       this.update();
     });
-  }
-
-  /** Re-evaluate backend templates after Home Assistant state changes. */
-  refreshDynamic(): void {
-    if (!this.dynamicEnabled || this.unlocked || this.dynamicTimer !== null) return;
-    this.dynamicTimer = setTimeout(() => {
-      this.dynamicTimer = null;
-      if (this.unlocked) this.accessRefreshPending = true;
-      else this.refreshAccess(true);
-    }, 250);
   }
 
   private resetAccessSubscription(): void {
@@ -148,7 +142,21 @@ export class UixLockOverlay {
     this.accessUnsubscribe?.();
     this.accessUnsubscribe = null;
     this.accessSubscriptionPending = false;
+    this.accessSubscriptionFailed = false;
+    if (this.accessRetryTimer !== null) clearTimeout(this.accessRetryTimer);
+    this.accessRetryTimer = null;
+    this.accessRetryDelay = 1000;
     this.accessRefreshPending = false;
+  }
+
+  private scheduleAccessSubscriptionRetry(): void {
+    if (!this.target?.isConnected || this.accessRetryTimer !== null) return;
+    const delay = this.accessRetryDelay;
+    this.accessRetryDelay = Math.min(delay * 2, 30000);
+    this.accessRetryTimer = setTimeout(() => {
+      this.accessRetryTimer = null;
+      if (this.target?.isConnected) void this.syncAccessSubscription();
+    }, delay);
   }
 
   private async syncAccessSubscription(): Promise<void> {
@@ -156,17 +164,23 @@ export class UixLockOverlay {
     const ids = typeof this.config.secure_locks === "string" ? [this.config.secure_locks] : this.config.secure_locks;
     if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== "string" || !id)) return;
     if (this.accessUnsubscribe || this.accessSubscriptionPending) return;
+    if (this.accessRetryTimer !== null) clearTimeout(this.accessRetryTimer);
+    this.accessRetryTimer = null;
     this.accessSubscriptionPending = true;
     const generation = ++this.accessSubscriptionGeneration;
     try {
       const hs = await hass();
+      if (generation !== this.accessSubscriptionGeneration) return;
       const unsubscribe = await hs.connection.subscribeMessage(() => {
+        if (generation !== this.accessSubscriptionGeneration) return;
         if (this.unlocked) this.accessRefreshPending = true;
         else this.refreshAccess(true);
       }, { type: "uix/lock/subscribe", locks: ids });
       if (generation !== this.accessSubscriptionGeneration) unsubscribe();
       else {
         this.accessUnsubscribe = unsubscribe;
+        this.accessSubscriptionFailed = false;
+        this.accessRetryDelay = 1000;
         // Close the gap between the initial status request and subscribing.
         this.refreshAccess(true);
       }
@@ -174,8 +188,13 @@ export class UixLockOverlay {
       // A failed subscription must not turn an unresolved policy into access.
       if (generation === this.accessSubscriptionGeneration) {
         this.challengeGeneration++;
+        this.accessSubscriptionFailed = true;
+        this.unlocked = false;
+        if (this.relockTimer !== null) clearTimeout(this.relockTimer);
+        this.relockTimer = null;
         this.access = { requiresUnlock: false, blocked: true };
         this.update();
+        this.scheduleAccessSubscriptionRetry();
       }
     } finally {
       if (generation === this.accessSubscriptionGeneration) this.accessSubscriptionPending = false;
@@ -225,6 +244,7 @@ export class UixLockOverlay {
       this.visualNeedsUpdate = false;
     }
     this.observeBorderCoverage();
+    if (this.accessSubscriptionFailed) this.scheduleAccessSubscriptionRetry();
     return overlay;
   }
 
@@ -234,9 +254,6 @@ export class UixLockOverlay {
 
   detach(): void {
     this.resetAccessSubscription();
-    this.dynamicEnabled = false;
-    if (this.dynamicTimer !== null) clearTimeout(this.dynamicTimer);
-    this.dynamicTimer = null;
     if (this.relockTimer !== null) clearTimeout(this.relockTimer);
     this.relockTimer = null;
     this.borderObserver?.disconnect();
@@ -404,7 +421,7 @@ export class UixLockOverlay {
 
   private async handleUnlockAttempt(): Promise<void> {
     const overlay = this.overlay;
-    if (!overlay || this.unlocked) return;
+    if (!overlay || this.unlocked || this.accessSubscriptionFailed) return;
     const generation = this.challengeGeneration;
     if (!await requestLockAccess({ config: this.accessConfig(), user: this.options.getUser(), anchor: overlay,
       templateVariables: this.options.getTemplateVariables?.(), retryState: this.retryState })) return;
@@ -421,7 +438,7 @@ export class UixLockOverlay {
       if (this.accessRefreshPending) {
         this.accessRefreshPending = false;
         this.refreshAccess();
-      } else this.refreshDynamic();
+      } else if (this.config.secure_locks !== undefined) this.refreshAccess(true);
     }, parseDuration(this.config.duration) ?? 3000);
   }
 

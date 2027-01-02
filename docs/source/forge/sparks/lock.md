@@ -46,6 +46,10 @@ Quote numeric codes in `secrets.yaml` to retain leading zeroes. UIX tells the br
 
 A secure lock can set `users` to a list of names, `except` to names excluded from a general lock, and `admins: true` to include administrators. A general lock excludes administrators by default. `active: false` marks a matching inactive lock. A secure lock's `active` can also be a Home Assistant template returning a boolean, as in the `conditional` example above. It runs on the backend and does not have access to frontend Forge `config`, element, or DOM variables. Inline [frontend locks](#frontend-locks) do not support templates in `active`. A lock can instead or additionally use `confirmation: true`, a confirmation string, or a mapping containing `title` and `text`.
 
+The backend re-evaluates templated secure locks on Home Assistant state changes and notifies connected overlays when their access decision changes. If an overlay is temporarily unlocked, it applies a changed decision after the unlock interval ends.
+
+If an overlay cannot subscribe to secure-lock updates, it remains blocked while UIX retries. Once the subscription is restored, UIX checks the current policy and updates the overlay.
+
 Confirmation strings, including `title` and `text`, can contain Home Assistant templates. UIX renders them when the confirmation opens, using the standard `user`, `browser`, `panel`, and `hash` template variables. For a Forge lock, `config` contains the Forge configuration and `config.element` contains the forged element configuration. For a Broker lock, `config` is the target element's configuration when available, otherwise the lock directive configuration; for `locked_action`, it is the action data. A template error prevents the challenge from completing and is reported in the browser console.
 
 ```yaml
@@ -192,6 +196,8 @@ Use `for` to select the element to overlay. `action` chooses `tap`, `hold`, or `
 The lock overlay respects a set of CSS custom properties. Set these on the forged element's `uix.style` (or in a theme) to customise the look:
 
 The default stack order keeps the overlay below Home Assistant's dashboard header and sidebar when they share a stacking context. If card content appears above the overlay, adjust `--uix-lock-z-index` or the card's stacking context; a higher value can also place the overlay above the header.
+
+For an `ha-list-item-button` target, UIX sets the target's overflow to visible while the lock is attached so an offset icon can extend beyond the row. When the last lock is removed, UIX restores the target's previous inline overflow settings unless another customisation has changed them in the meantime.
 
 | CSS variable | Default | Description |
 | --- | --- | --- |

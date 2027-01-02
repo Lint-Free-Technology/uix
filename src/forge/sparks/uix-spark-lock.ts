@@ -44,7 +44,6 @@ export class UixForgeSparkLock extends UixForgeSparkBase {
       const current = this.controller.forge.hass;
       if (previous?.user?.id !== current?.user?.id || previous?.user?.name !== current?.user?.name
           || previous?.user?.is_admin !== current?.user?.is_admin || previous?.connected !== current?.connected) this.lock.refreshAccess();
-      else if (previous?.states !== current?.states) this.lock.refreshDynamic();
     }
     this.attach(this._beginUpdate());
   }

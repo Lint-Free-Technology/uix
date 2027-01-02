@@ -62,6 +62,8 @@ type BrokerContext = {
   previousDirectiveElement?: Element;
   panel?: Record<string, any>;
   realm: "browser" | "shortcut" | "server";
+  lockRecoveryRoot?: Element;
+  lockRecoveryInteraction?: UixBrokerInteraction;
 };
 
 export type UixBrokerAnchorHistoryEntry = {
@@ -146,6 +148,7 @@ type BrokerLock = {
   config?: Record<string, any>;
   anchor?: Element;
   styleProperties?: string[];
+  recovery?: { root: Element; context: BrokerContext; interaction: UixBrokerInteraction };
 };
 
 type TemplateCacheEntry = {
@@ -696,8 +699,6 @@ export class UixBroker {
       this.locks.forEach((lock) => lock.overlay.refreshAccess());
     } else if (previousHass?.connected !== value?.connected) {
       this.locks.forEach((lock) => lock.overlay.refreshAccess());
-    } else if (previousHass?.states !== value?.states) {
-      this.locks.forEach((lock) => lock.overlay.refreshDynamic());
     }
   }
 
@@ -917,6 +918,10 @@ export class UixBroker {
         if (!anchor || !await this.anchorRulesMatch(interaction, anchor, context)) return;
         if (!this.isCurrentConfiguration(context)) return;
       }
+      if (context.realm === "browser" && (context.source as Event).type === "uix-broker-ready") {
+        context.lockRecoveryRoot = anchor;
+        context.lockRecoveryInteraction = interaction;
+      }
       for (const [index, directive] of (interaction.directives ?? []).entries()) {
         if (!this.isCurrentConfiguration(context)) return;
         if (directive.type === "block") {
@@ -1060,14 +1065,45 @@ export class UixBroker {
     }
     for (const [directive, lock] of this.locks) {
       if (!lock.overlay.element?.isConnected || !lock.anchor?.isConnected) {
+        if (lock.recovery) this.debug(lock.recovery.interaction, "startup lock detached; retrying anchor", {
+          anchor: directive.anchor,
+          targetConnected: lock.anchor?.isConnected === true,
+          overlayConnected: lock.overlay.element?.isConnected === true,
+        });
         lock.overlay.detach();
         this.locks.delete(directive);
+        if (lock.recovery) void this.recoverReadyLock(directive, lock.recovery);
       }
     }
     for (const [directive, actionHandler] of this.actionHandlers) {
       if (!actionHandler.anchor.isConnected) this.removeActionHandler(directive, actionHandler);
     }
     this.refreshRetainedReferenceObservers();
+  }
+
+  /** Reapply a startup lock when its selected target is replaced by the host. */
+  private async recoverReadyLock(directive: UixBrokerDirective, recovery: NonNullable<BrokerLock["recovery"]>): Promise<void> {
+    try {
+      if (!recovery.root.isConnected || !this.isCurrentConfiguration(recovery.context)) {
+        this.debug(recovery.interaction, "startup lock recovery skipped", { reason: "interaction anchor disconnected or configuration changed" });
+        return;
+      }
+      const target = await this.resolveDirectiveAnchor(directive, recovery.root);
+      if (!target?.isConnected || !recovery.root.isConnected || !this.isCurrentConfiguration(recovery.context) || this.locks.has(directive)) {
+        this.debug(recovery.interaction, "startup lock recovery skipped", {
+          anchor: directive.anchor,
+          targetConnected: target?.isConnected === true,
+          rootConnected: recovery.root.isConnected,
+          configurationCurrent: this.isCurrentConfiguration(recovery.context),
+          lockAlreadyPresent: this.locks.has(directive),
+        });
+        return;
+      }
+      const overlay = await this.executeLock(directive, target, recovery.context);
+      this.debug(recovery.interaction, overlay?.isConnected ? "startup lock recovered" : "startup lock recovery incomplete", { anchor: directive.anchor, target });
+    } catch (error) {
+      console.error("UIX Broker: unable to restore startup lock:", error);
+    }
   }
 
   /**
@@ -1634,6 +1670,15 @@ export class UixBroker {
     }
     lock.config = config as Record<string, any>;
     lock.anchor = target;
+    if (context.lockRecoveryRoot && context.lockRecoveryInteraction && directive.anchor !== undefined && directive.for === undefined && !directive.rules?.length) {
+      lock.recovery = {
+        root: context.lockRecoveryRoot,
+        context: { ...context, source: new Event("uix-broker-ready"), previousDirectiveElement: undefined },
+        interaction: context.lockRecoveryInteraction,
+      };
+    } else {
+      lock.recovery = undefined;
+    }
     lock.overlay.configure(lock.config as LockOverlayConfig);
     const overlay = lock.overlay.attach(target as HTMLElement);
     this.clearLockStyle(lock, overlay);
