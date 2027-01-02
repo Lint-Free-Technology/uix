@@ -15,6 +15,7 @@ const imageVarForEntity = (entityId: string): string =>
   `--uix-image-for-${entityId.replace(/\./g, "_")}`;
 
 const subscribeImageVar = (el: any, imageVar: string): void => {
+  if (!el.isConnected) return;
   const coordinator = (window as any).uixCoordinator;
   if (!coordinator?._registerImageForEntityCallback) return;
 
@@ -114,7 +115,7 @@ const requestStyleUpdate = async (
 };
 
 const bindStyleUpdates = async (el: any): Promise<void> => {
-  if ((window as any).uixCoordinator?.disableEntityPictureImageOverride) return;
+  if (!el.isConnected || (window as any).uixCoordinator?.disableEntityPictureImageOverride) return;
   const controller = el._uixMapOverviewStyleController ??= new AbortController();
   if (el._uixMapOverviewBindingController === controller) return;
   el._uixMapOverviewBindingController = controller;

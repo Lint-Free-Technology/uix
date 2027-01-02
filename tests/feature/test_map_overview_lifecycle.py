@@ -34,8 +34,15 @@ def test_map_overview_refreshes_and_resubscribes_after_reconnection(ha_page, map
     ha_page.locator("hui-map-overview div.avatar img[src*='question_mark_cropped.jpg']").first.wait_for(state="attached", timeout=15000)
 
 
-@pytest.mark.xfail(reason="Detached map render re-registers image callbacks: https://github.com/Lint-Free-Technology/uix/issues/866", strict=True)
 def test_detached_map_does_not_reregister_image_callbacks(ha_page, map_overview):
-    overview, _ = map_overview
+    overview, handle = map_overview
     overview.evaluate("async el => { el.requestUpdate(); el.remove(); await el.updateComplete; }")
     assert ha_page.evaluate("() => !window.testMap._uixMapOverviewImageVars && !window.uixCoordinator._imageForEntityCallbacks.get('--uix-image-for-person_james_bond_007', window.testMap)")
+    assert ha_page.evaluate("() => !window.uixCoordinator._mediaSourceImageCallbacks.has(window.testMap) && !window.testMap._uixMapOverviewStyleController")
+
+    ha_page.evaluate("""() => {
+      window.testMap.style.setProperty('--uix-image-for-person_james_bond_007', '/local/media/question_mark_cropped.jpg');
+      window.testMapParent.appendChild(window.testMap);
+    }""")
+    ha_page.wait_for_function("el => el._uixMapOverviewImageVars?.has('--uix-image-for-person_james_bond_007') && window.uixCoordinator._imageForEntityCallbacks.get('--uix-image-for-person_james_bond_007', el)?.size && window.uixCoordinator._mediaSourceImageCallbacks.has(el)", arg=handle, timeout=15000)
+    ha_page.locator("hui-map-overview div.avatar img[src*='question_mark_cropped.jpg']").first.wait_for(state="attached", timeout=15000)
