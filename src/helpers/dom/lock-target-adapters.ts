@@ -53,16 +53,45 @@ export function getLockTargetAdapter(element: HTMLElement): LockTargetAdapter | 
  * `ha-list-item-button` only renders named slots, so a normal light-DOM lock
  * overlay exists in DevTools but is not painted. Move it into the component's
  * shadow `.base` element, whose positioning context also covers the full row.
+ * Allow an offset lock icon to extend beyond the host while a lock is attached.
  */
+const listItemOverflow = new WeakMap<HTMLElement, {
+  owners: Set<HaListItemButtonLockAdapter>;
+  original: Array<{ name: string; value: string; priority: string }>;
+}>();
+
 class HaListItemButtonLockAdapter implements LockTargetAdapter {
   lock(element: HTMLElement, overlay: HTMLElement): void {
+    let overflow = listItemOverflow.get(element);
+    if (!overflow) {
+      overflow = {
+        owners: new Set(),
+        original: ["overflow-x", "overflow-y"].map((name) => ({
+          name,
+          value: element.style.getPropertyValue(name),
+          priority: element.style.getPropertyPriority(name),
+        })),
+      };
+      listItemOverflow.set(element, overflow);
+      element.style.setProperty("overflow", "visible");
+    }
+    overflow.owners.add(this);
     const base = element.shadowRoot?.querySelector(".base");
     if (base && overlay.parentNode !== base) base.appendChild(overlay);
   }
 
   unlock(_element: HTMLElement): void {}
 
-  cleanup(_element: HTMLElement): void {}
+  cleanup(element: HTMLElement): void {
+    const overflow = listItemOverflow.get(element);
+    if (!overflow || !overflow.owners.delete(this) || overflow.owners.size) return;
+    overflow.original.forEach(({ name, value, priority }) => {
+      if (element.style.getPropertyValue(name) !== "visible" || element.style.getPropertyPriority(name)) return;
+      if (value) element.style.setProperty(name, value, priority);
+      else element.style.removeProperty(name);
+    });
+    listItemOverflow.delete(element);
+  }
 
   defaultIconSize(): string {
     return "24px";

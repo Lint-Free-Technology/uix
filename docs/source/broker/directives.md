@@ -533,6 +533,10 @@ Use `anchor` to change the directive's root for `for` selectors. `locks`, `secur
 
 An inline frontend `locks` entry accepts a boolean for `active`, not a template. To use a template for `active`, define a [secure lock](../forge/sparks/lock.md#define-secure-locks) and reference it with `secure_locks`.
 
+For a lock applied by `uix-broker-ready` with an explicit directive `anchor`, Broker retries the anchor briefly if its target is replaced, such as when the sidebar finishes loading. This recovery applies to locks without directive rules or `for`; it does not rerun the other directives in the interaction.
+
+With `debug: true` on the interaction, Broker logs `startup lock detached; retrying anchor` when recovery starts and `startup lock recovered` when the replacement overlay is attached. A `startup lock recovery skipped` or `startup lock recovery incomplete` message indicates that recovery did not attach an overlay.
+
 `unlocked_action` is optional. A normal Home Assistant action runs against `entity`; `element_tap`, `element_hold`, and `element_double_tap` dispatch the corresponding action from the locked element's `config` when it has one.
 
 Use `style` for a flat mapping of CSS property names and values on the generated lock overlay. The `--uix-lock-*` CSS variables are generally preferable because they continue to apply as the lock transitions between locked, unlocked, and blocked states.

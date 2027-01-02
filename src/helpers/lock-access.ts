@@ -49,7 +49,6 @@ export interface LockAccessState {
   codeFormat?: "number" | "text" | null;
   confirmation?: string | boolean | { title?: string; text?: string };
   retryAfter?: number;
-  dynamic?: boolean;
   lock?: LockEntry | null;
 }
 
@@ -133,11 +132,11 @@ export const getLockAccessState = async (config: LockAccessConfig, user?: LockUs
   try {
     const hs = await hass();
     const result = await hs.callWS({ type: "uix/lock/status", locks: ids });
-    if (result.state === "allowed") return { requiresUnlock: false, blocked: false, dynamic: result.dynamic === true };
-    if (result.state === "invalid") return { requiresUnlock: false, blocked: true, invalid: true, dynamic: result.dynamic === true };
-    if (result.state !== "challenge") return { requiresUnlock: false, blocked: true, dynamic: result.dynamic === true };
+    if (result.state === "allowed") return { requiresUnlock: false, blocked: false };
+    if (result.state === "invalid") return { requiresUnlock: false, blocked: true, invalid: true };
+    if (result.state !== "challenge") return { requiresUnlock: false, blocked: true };
     return { requiresUnlock: true, blocked: false, codeFormat: result.code_format,
-      confirmation: result.confirmation, retryAfter: result.retry_after, dynamic: result.dynamic === true };
+      confirmation: result.confirmation, retryAfter: result.retry_after };
   } catch {
     return { requiresUnlock: false, blocked: true, invalid: true };
   }
