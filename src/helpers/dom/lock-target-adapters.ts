@@ -73,6 +73,7 @@ class HaListItemButtonLockAdapter implements LockTargetAdapter {
         })),
       };
       listItemOverflow.set(element, overflow);
+      // Replacing the inline declaration also replaces its previous priority.
       element.style.setProperty("overflow", "visible");
     }
     overflow.owners.add(this);

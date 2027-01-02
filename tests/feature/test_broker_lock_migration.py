@@ -128,13 +128,18 @@ def test_active_sidebar_profile_lock_is_present_on_load(ha, ha_page, ha_url):
             assert profile.evaluate("el => getComputedStyle(el).overflowY") == "visible"
             original = profile.element_handle()
             with ha_page.expect_console_message(predicate=lambda message: "startup lock recovered" in message.text, timeout=15000):
-                original.evaluate("""el => {
+                before = original.evaluate("""el => {
                   const replacement = el.cloneNode(true);
                   replacement.style.setProperty('overflow', 'clip', 'important');
+                  const before = {value: replacement.style.getPropertyValue('overflow'), priority: replacement.style.getPropertyPriority('overflow')};
                   el.replaceWith(replacement);
+                  return before;
                 }""")
+            assert before == {"value": "clip", "priority": "important"}
             assert original.evaluate("el => el.isConnected") is False
             overlay.wait_for(state="visible", timeout=15000)
+            assert profile.evaluate("el => el.style.getPropertyValue('overflow')") == "visible"
+            assert profile.evaluate("el => el.style.getPropertyPriority('overflow')") == ""
             assert profile.evaluate("el => getComputedStyle(el).overflowX") == "visible"
             assert profile.evaluate("el => getComputedStyle(el).overflowY") == "visible"
             assert any("startup lock detached; retrying anchor" in message for message in messages)
