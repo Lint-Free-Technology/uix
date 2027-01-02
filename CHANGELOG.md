@@ -1,3 +1,10 @@
+## [11.0.0-beta.3](https://github.com/Lint-Free-Technology/uix/compare/v11.0.0-beta.2...v11.0.0-beta.3) (2027-01-02)
+
+
+### 🐞 Bug Fixes
+
+* keep custom cards in popovers current on Home Assistant 2027.1 ([#872](https://github.com/Lint-Free-Technology/uix/issues/872)) ([7032a97](https://github.com/Lint-Free-Technology/uix/commit/7032a97548a781f529c988bc0f2e290dbfad905a))
+
 ## [11.0.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v11.0.0-beta.1...v11.0.0-beta.2) (2027-01-02)
 
 
