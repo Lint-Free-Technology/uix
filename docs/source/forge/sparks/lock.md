@@ -36,11 +36,15 @@ uix_locks:
   guest:
     users: [Guest]
     code: !secret guest_lock_code
+  conditional:
+    code: !secret household_lock_code
+    admins: true
+    active: "{{ is_state('input_boolean.test_boolean', 'on') }}"
 ```
 
 Quote numeric codes in `secrets.yaml` to retain leading zeroes. UIX tells the browser whether the selected code contains only digits so Home Assistant can show the appropriate input. User names refer to Home Assistant display names. Each name in the referenced locks must resolve to exactly one Home Assistant user, including inactive and system users. A missing or ambiguous name blocks the lock for everyone, including administrators, even when `@allow` is configured. Update named entries if a user is renamed, and resolve duplicate display names in Home Assistant.
 
-A lock can set `users` to a list of names, `except` to names excluded from a general lock, and `admins: true` to include administrators. A general lock excludes administrators by default. `active: false` marks a matching inactive lock. `active` can also be a Home Assistant template returning a boolean. It runs on the backend and does not have access to frontend Forge `config`, element, or DOM variables. A lock can instead or additionally use `confirmation: true`, a confirmation string, or a mapping containing `title` and `text`.
+A secure lock can set `users` to a list of names, `except` to names excluded from a general lock, and `admins: true` to include administrators. A general lock excludes administrators by default. `active: false` marks a matching inactive lock. A secure lock's `active` can also be a Home Assistant template returning a boolean, as in the `conditional` example above. It runs on the backend and does not have access to frontend Forge `config`, element, or DOM variables. Inline [frontend locks](#frontend-locks) do not support templates in `active`. A lock can instead or additionally use `confirmation: true`, a confirmation string, or a mapping containing `title` and `text`.
 
 Confirmation strings, including `title` and `text`, can contain Home Assistant templates. UIX renders them when the confirmation opens, using the standard `user`, `browser`, `panel`, and `hash` template variables. For a Forge lock, `config` contains the Forge configuration and `config.element` contains the forged element configuration. For a Broker lock, `config` is the target element's configuration when available, otherwise the lock directive configuration; for `locked_action`, it is the action data. A template error prevents the challenge from completing and is reported in the browser console.
 
@@ -142,6 +146,8 @@ element:
 ## Frontend locks
 
 Use `locks` for the original frontend lock definitions. They are checked in the browser and remain supported. The configuration and codes are available to users who receive it, so use secure locks when the code must stay private. Do not configure both `locks` and `secure_locks` on the same lock; doing so fails closed.
+
+For frontend `locks`, `active` must be a boolean. Only the boolean `false` makes an entry inactive; a template string is not evaluated and is treated as active. To make `active` depend on a Home Assistant template, define a secure lock and reference it with `secure_locks`.
 
 ```yaml
 forge:

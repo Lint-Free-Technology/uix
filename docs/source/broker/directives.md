@@ -531,6 +531,8 @@ The directive anchor is the locked element by default. Set `for` to a relative s
 
 Use `anchor` to change the directive's root for `for` selectors. `locks`, `secure_locks`, `permissive`, `code_dialog`, `action`, `duration`, `icon_locked`, `icon_unlocked`, `icon_locked_color`, `icon_unlocked_color`, `icon_position`, and `icon_size` have the same meaning as the Forge lock spark. Secure lock definitions can set `retry_action` and `failed_action`; see [retry actions](../forge/sparks/lock.md#retry-actions).
 
+An inline frontend `locks` entry accepts a boolean for `active`, not a template. To use a template for `active`, define a [secure lock](../forge/sparks/lock.md#define-secure-locks) and reference it with `secure_locks`.
+
 `unlocked_action` is optional. A normal Home Assistant action runs against `entity`; `element_tap`, `element_hold`, and `element_double_tap` dispatch the corresponding action from the locked element's `config` when it has one.
 
 Use `style` for a flat mapping of CSS property names and values on the generated lock overlay. The `--uix-lock-*` CSS variables are generally preferable because they continue to apply as the lock transitions between locked, unlocked, and blocked states.
