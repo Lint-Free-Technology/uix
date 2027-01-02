@@ -1,3 +1,4 @@
+import { ContextEvent, createContext } from "@lit/context";
 import { Unpromise } from "@watchable/unpromise";
 import { selectTree } from "./selecttree";
 
@@ -109,6 +110,46 @@ export async function provideHass(el) {
       },
     });
   }
+}
+
+// Home Assistant exposes this context key for custom frontend elements.
+const STATES_CONTEXT = createContext<Record<string, any>>("states");
+
+/**
+ * Since Home Assistant 2027.1 the root hass no longer changes when entity
+ * states change, and its states property is a lazy getter. provideHass()
+ * alone then leaves an element that is not hosted by hui-card with old
+ * states. Give the element a hass with the new states whenever the states
+ * context changes. Older versions keep states as a plain property and
+ * provideHass() already delivers each change, so this does nothing there.
+ * The element must be connected.
+ */
+export function provideHassStates(el: HTMLElement, getHass: () => any): () => void {
+  let active = true;
+  let lastStates: Record<string, any> | undefined;
+  let unsubscribe: (() => void) | undefined;
+  const onStates = (states: Record<string, any>, nextUnsubscribe?: () => void) => {
+    if (!active) {
+      nextUnsubscribe?.();
+      return;
+    }
+    if (unsubscribe && unsubscribe !== nextUnsubscribe) unsubscribe();
+    unsubscribe = nextUnsubscribe;
+    const current = getHass();
+    if (!states || typeof states !== "object" || states === lastStates || !current) return;
+    // Copy the descriptors so the lazy states getter of hass is not read.
+    const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(current);
+    if (typeof descriptors.states?.get !== "function") return;
+    lastStates = states;
+    descriptors.states = { value: states, enumerable: true, writable: true, configurable: true };
+    (el as any).hass = Object.defineProperties({}, descriptors);
+  };
+  el.dispatchEvent(new ContextEvent(STATES_CONTEXT, el, onStates, true));
+  return () => {
+    active = false;
+    unsubscribe?.();
+    unsubscribe = undefined;
+  };
 }
 
 export async function getLovelaceRoot(document) {

@@ -1,4 +1,4 @@
-import { hass, hass_base_el, provideHass } from "./helpers/hass";
+import { hass, hass_base_el, provideHass, provideHassStates } from "./helpers/hass";
 import { apply_uix, ModdedElement, UixConfig } from "./helpers/apply_uix";
 import { ensureCustomElement } from "./helpers/dom/ensure-element";
 import { actionHandlerBind } from "./helpers/dom/action-handler";
@@ -493,6 +493,8 @@ export class Actions {
       popover.setAttribute("header-subtitle-position", data.subtitle_position);
     }
     let timeoutId: number | undefined;
+    let popoverCard: HTMLElement | undefined;
+    let stopCardStates: (() => void) | undefined;
     const startTimeout = (event: Event) => {
       if (event.target !== popover) return;
       popover.removeEventListener("opened", startTimeout);
@@ -504,6 +506,7 @@ export class Actions {
     const onClosed = (event: Event) => {
       if (event.target !== popover) return;
       window.clearTimeout(timeoutId);
+      stopCardStates?.();
       popover.removeEventListener("opened", startTimeout);
       popover.removeEventListener("closed", onClosed);
       popover.remove();
@@ -523,6 +526,7 @@ export class Actions {
       card.classList.add("uix-popover-card");
       await provideHass(card);
       popover.append(card);
+      popoverCard = card;
     }
 
     if (data.icons != null) {
@@ -597,6 +601,7 @@ export class Actions {
     // position to descendant ha-buttons, which otherwise also catches footer
     // buttons when the popover is inserted beside its triggering card.
     base.shadowRoot.append(popover);
+    if (popoverCard) stopCardStates = provideHassStates(popoverCard, () => (base as any).hass);
     if (data.uix) {
       await apply_uix(
         popover as ModdedElement,

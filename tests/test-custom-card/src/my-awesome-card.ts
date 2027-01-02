@@ -100,6 +100,39 @@ if (!customElements.get("context-probe-card")) {
   customElements.define("context-probe-card", ContextProbeCard);
 }
 
+// Renders an entity state from its hass property, like most custom cards.
+// stateText reports the rendered text, so a scenario can tell whether the
+// host still hands the card a new hass when the entity changes.
+class HassStateProbeCard extends LitElement {
+  static properties = {
+    hass: { attribute: false },
+  };
+
+  static styles = css`
+    ha-card { padding: 16px; }
+  `;
+
+  hass: any;
+  private _config: any;
+
+  setConfig(config: any) {
+    this._config = config;
+  }
+
+  get stateText(): string {
+    return this.shadowRoot?.querySelector(".state")?.textContent ?? "";
+  }
+
+  render() {
+    const state = this.hass?.states?.[this._config?.entity]?.state ?? "unknown";
+    return html`<ha-card><span>State: </span><strong class="state">${state}</strong></ha-card>`;
+  }
+}
+
+if (!customElements.get("hass-state-probe-card")) {
+  customElements.define("hass-state-probe-card", HassStateProbeCard);
+}
+
 class MyAwesomeCard extends LitElement {
   _config: any;
   
