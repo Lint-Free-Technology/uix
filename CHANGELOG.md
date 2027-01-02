@@ -1,3 +1,15 @@
+## [11.0.0-beta.2](https://github.com/Lint-Free-Technology/uix/compare/v11.0.0-beta.1...v11.0.0-beta.2) (2027-01-02)
+
+
+### 🐞 Bug Fixes
+
+* Map overview can re-register image callbacks after disconnect ([31fe44b](https://github.com/Lint-Free-Technology/uix/commit/31fe44bea0b5bd9b96f3234564af78cb6b884625)), closes [#866](https://github.com/Lint-Free-Technology/uix/issues/866)
+* recover secure locks and sidebar targets ([#871](https://github.com/Lint-Free-Technology/uix/issues/871)) ([29cfe67](https://github.com/Lint-Free-Technology/uix/commit/29cfe67c82c354a765982797fe088b929e70cf05))
+
+### ⚙️ Miscellaneous
+
+* migrate Node regressions to Home Assistant tests ([#865](https://github.com/Lint-Free-Technology/uix/issues/865)) ([0ef9e2c](https://github.com/Lint-Free-Technology/uix/commit/0ef9e2c1571660ce130370b4cb6ba8b0d59349b8))
+
 ## [11.0.0-beta.1](https://github.com/Lint-Free-Technology/uix/compare/v11.0.0-beta.0...v11.0.0-beta.1) (2027-01-01)
 
 
