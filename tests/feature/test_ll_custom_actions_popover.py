@@ -42,6 +42,7 @@ def popover_page(page: Page) -> Page:
           base.attachShadow({ mode: 'open' });
           document.body.append(base);
           window.popovers = [];
+          window.stateSubscriptions = [];
           window.dialogs = [];
           window.hassActions = [];
           window.toastNotifications = [];
@@ -82,6 +83,11 @@ def popover_page(page: Page) -> Page:
             './helpers/hass': {
               hass_base_el: async () => base,
               provideHass: async () => {},
+              provideHassStates: el => {
+                window.stateSubscriptions.push({ el, stopped: false });
+                const subscription = window.stateSubscriptions.at(-1);
+                return () => { subscription.stopped = true; };
+              },
             },
             './helpers/dom/ensure-element': { ensureCustomElement: async () => {} },
             './helpers/dom/ha-button': {
@@ -363,6 +369,24 @@ def test_card_content_can_use_timeout(popover_page: Page) -> None:
     assert page.evaluate("popovers[0].querySelector('.uix-popover-card') !== null") is True
     page.clock.run_for(10000)
     assert page.evaluate("popovers[0].open") is False
+
+
+def test_custom_card_gets_states_until_closed(popover_page: Page) -> None:
+    page = popover_page
+    page.evaluate("openPopover({ card: { type: 'custom:my-card' } })")
+    assert page.evaluate(
+        "stateSubscriptions.map(s => s.el === popovers[0].querySelector('.uix-popover-card'))"
+    ) == [True]
+    assert page.evaluate("stateSubscriptions[0].stopped") is False
+    page.evaluate("popovers[0].dispatchEvent(new Event('closed'))")
+    assert page.evaluate("stateSubscriptions[0].stopped") is True
+
+
+def test_builtin_card_does_not_get_states_subscription(popover_page: Page) -> None:
+    page = popover_page
+    page.evaluate("openPopover({ card: { type: 'tile' } })")
+    assert page.evaluate("popovers[0].querySelector('.uix-popover-card') !== null") is True
+    assert page.evaluate("stateSubscriptions.length") == 0
 
 
 def test_removing_popover_does_not_change_detached_element(popover_page: Page) -> None:

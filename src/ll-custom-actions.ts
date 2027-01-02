@@ -601,7 +601,10 @@ export class Actions {
     // position to descendant ha-buttons, which otherwise also catches footer
     // buttons when the popover is inserted beside its triggering card.
     base.shadowRoot.append(popover);
-    if (popoverCard) stopCardStates = provideHassStates(popoverCard, () => (base as any).hass);
+    // Built-in cards read entity states from the frontend context themselves
+    if (popoverCard && String(data.card?.type ?? "").startsWith("custom:")) {
+      stopCardStates = provideHassStates(popoverCard, () => (base as any).hass);
+    }
     if (data.uix) {
       await apply_uix(
         popover as ModdedElement,
